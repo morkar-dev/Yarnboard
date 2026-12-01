@@ -26,4 +26,18 @@ describe("renderUpdateBody", () => {
     expect(out).toContain("&lt;img");
     expect(out).not.toContain("<a");
   });
+
+  it("shows icon-tagged lines as icon rows", () => {
+    const { container } = render(<div>{renderUpdateBody("[camera] Photos from PDFs.\n[globe] Hebrew reads right.")}</div>);
+    const items = container.querySelectorAll("ul.update-items > li");
+    expect(items).toHaveLength(2);
+    expect(items[0].querySelector(".home-step-icon svg")).not.toBeNull();
+    expect(items[0].textContent).toBe("Photos from PDFs.");
+    expect(container.innerHTML).not.toContain("[camera]");
+  });
+
+  it("leaves unknown tags, and paragraphs that mix tagged and plain lines, as text", () => {
+    expect(html("[unicorn] Not an icon.")).toBe('<p dir="auto">[unicorn] Not an icon.</p>');
+    expect(html("[camera] Tagged\nplain")).toBe('<p dir="auto">[camera] Tagged<br>plain</p>');
+  });
 });
