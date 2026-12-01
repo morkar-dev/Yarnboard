@@ -231,10 +231,13 @@ test.describe("uploading a PDF", () => {
     await expect(page.getByLabel("Title")).toHaveValue("E2E PDF Mittens");
     await expect(page.getByLabel("Original author")).toHaveValue("Pdf Author Person");
     await expect(page.getByText("No original link - this pattern will be saved without one.")).toBeVisible();
+    // The PDF's first page is offered as the pattern's picture.
+    await expect(page.getByLabel("Use this photo as the pattern's picture")).toBeChecked();
 
     await page.getByRole("button", { name: "Save Pattern" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("E2E PDF Mittens");
     await expect(page.getByText("Pdf Author Person")).toBeVisible();
+    await expect(page.getByRole("img", { name: "E2E PDF Mittens" })).toBeVisible();
     // No source link to show.
     await expect(page.getByRole("link", { name: /the original site/ })).toHaveCount(0);
   });

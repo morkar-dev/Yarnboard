@@ -79,6 +79,15 @@ interface PendingReview {
   photo?: File;
 }
 
+/** A data: URL (the server's picture of a PDF's first page) as a File,
+ * the form ReviewPatternPage takes a pattern's photo in. */
+function dataUrlToFile(dataUrl: string, name: string): File {
+  const [header, base64] = dataUrl.split(",", 2);
+  const type = /^data:([^;,]+)/.exec(header)?.[1] ?? "image/jpeg";
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return new File([bytes], name, { type });
+}
+
 export default function SubmitPatternPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -153,7 +162,11 @@ export default function SubmitPatternPage() {
     setUploadLoading(true);
     try {
       const link = url.trim();
-      goToReview({ result: await previewPatternFromUpload(link, uploadFile), originalUrl: link });
+      const result = await previewPatternFromUpload(link, uploadFile);
+      // A PDF comes back with a picture of its first page, offered as the
+      // pattern's photo just like a photographed pattern's first photo.
+      const photo = result.photo ? dataUrlToFile(result.photo, "pdf-first-page.jpg") : undefined;
+      goToReview({ result, originalUrl: link, photo });
     } catch (err) {
       setUploadError(getErrorMessage(err, t("submit.genericUploadError")));
     } finally {

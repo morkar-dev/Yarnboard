@@ -33,12 +33,13 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
+import base64
 import uuid
 
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import Pattern, PatternShare, User, UserPatternProgress
+from ..models import Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..scraper import (
     MANUAL_SOURCE_PREFIX,
@@ -231,12 +232,15 @@ def _optional_source_url(raw: str | None):
     return url, None
 
 
-def _draft_response(draft: dict, url: str, user_id: int):
+def _draft_response(draft: dict, url: str, user_id: int, page_photo: bytes | None = None):
     return jsonify({
         "duplicate": False,
         "existing_pattern_id": None,
         "already_shared_with_you": _shared_pattern_id(url, user_id) if url else None,
         "draft": draft,
+        # A PDF's first page as a JPEG data URL, offered as the pattern's
+        # photo on the review page -- see preview_pattern_from_upload.
+        "photo": f"data:image/jpeg;base64,{base64.b64encode(page_photo).decode()}" if page_photo else None,
     }), 200
 
 
@@ -405,7 +409,7 @@ def preview_pattern_from_upload():
         description: A saved HTML page or a PDF (sniffed by content, not filename)
     responses:
       200:
-        description: Either {duplicate:true, existing_pattern_id} or {duplicate:false, draft}
+        description: Either {duplicate:true, existing_pattern_id} or {duplicate:false, draft, photo} -- photo is a PDF's first page as a JPEG data URL, or null
       400:
         description: html_file missing, url missing for saved HTML, or url not http(s)
       401:
@@ -458,7 +462,12 @@ def preview_pattern_from_upload():
             "code": "file_parse_error",
         }), 502
 
-    return _draft_response(draft, url, user_id)
+    # Pattern PDFs usually open with a picture of the finished piece, so
+    # the first page is offered as the pattern's photo -- the review page
+    # attaches it after saving (unless unticked), the same way a
+    # photographed pattern's first photo is.
+    page_photo = photo.pdf_first_page(raw_bytes) if is_pdf else None
+    return _draft_response(draft, url, user_id, page_photo)
 
 
 @patterns_bp.route("/submit", methods=["POST"])
@@ -1761,6 +1770,90 @@ def toggle_progress(pattern_id):
 
     return jsonify({"completed_steps": progress.completed_steps}), 200
 
+
+@patterns_bp.route("/<int:pattern_id>/chart-marks", methods=["PUT"])
+def save_chart_marks(pattern_id):
+    """
+    Replace the current user's marked cells on this pattern's chart grid
+    (see UserChartProgress). The whole set is sent each time rather than
+    one cell at a time, since a drag marks many cells at once; an empty
+    list clears every mark.
+
+    Body: {"marked_cells": [<row-major cell index>, ...], "grid_shape":
+    "<columns>x<rows>"}. Duplicates are dropped and the list is stored
+    sorted. `grid_shape` is the chart size the marks were made on: if the
+    chart has since been resized (a Stitch Fiddle refresh), the save is
+    refused with 409 rather than storing indices that now point at other
+    cells. It's optional, for callers that don't send it.
+    ---
+    tags: [Patterns]
+    parameters:
+      - in: path
+        name: pattern_id
+        type: integer
+        required: true
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [marked_cells]
+          properties:
+            marked_cells:
+              type: array
+              items: {type: integer}
+            grid_shape: {type: string}
+    responses:
+      200:
+        description: Marks saved; returns the stored list
+      400:
+        description: The pattern has no chart, or a cell index is invalid
+      401:
+        description: Not logged in
+      404:
+        description: No such pattern, or not visible to this user
+      409:
+        description: The chart was resized since these marks were made
+    """
+    user_id, error = _require_login()
+    if error:
+        return error
+
+    user = User.query.get(user_id)
+    pattern = Pattern.query.get_or_404(pattern_id)
+    if not _can_view(user, pattern):
+        return jsonify({"error": "Pattern not found.", "code": "pattern_not_found"}), 404
+    if not pattern.chart_grid_data:
+        return jsonify({"error": "This pattern has no chart.", "code": "no_chart"}), 400
+
+    data = request.get_json(silent=True) or {}
+    shape = data.get("grid_shape")
+    if shape is not None and shape != pattern.chart_grid_shape:
+        return jsonify({
+            "error": "This chart has changed size since these marks were made. Reload the page.",
+            "code": "chart_resized",
+        }), 409
+    cells = data.get("marked_cells")
+    cell_count = len(pattern.chart_grid_data)
+    if not isinstance(cells, list) or not all(
+        isinstance(cell, int) and not isinstance(cell, bool) and 0 <= cell < cell_count for cell in cells
+    ):
+        return jsonify({
+            "error": f"marked_cells must be a list of cell indices from 0 to {cell_count - 1}.",
+            "code": "invalid_chart_marks",
+        }), 400
+    marked = sorted(set(cells))
+
+    row = UserChartProgress.query.filter_by(user_id=user_id, pattern_id=pattern_id).first()
+    if row is None:
+        row = UserChartProgress(user_id=user_id, pattern_id=pattern_id)
+        db.session.add(row)
+    row.marked_cells = marked
+    row.grid_shape = pattern.chart_grid_shape
+    flag_modified(row, "marked_cells")
+    db.session.commit()
+
+    return jsonify({"marked_cells": marked}), 200
 
 @patterns_bp.route("/<int:pattern_id>/progress", methods=["DELETE"])
 def clear_progress(pattern_id):

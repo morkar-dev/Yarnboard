@@ -125,8 +125,12 @@ _RESPONSE_SCHEMA = {
     "type": "OBJECT",
     "properties": {
         "title": {"type": "STRING"},
-        "materials": {"type": "STRING"},
-        "abbreviations": {"type": "STRING"},
+        # One entry per line, like steps: the page shows materials and
+        # abbreviations line by line and matches a translation to the
+        # original by line position (MaterialsChecklist), so the line
+        # count must survive translation -- see _translated_lines.
+        "materials": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "abbreviations": {"type": "ARRAY", "items": {"type": "STRING"}},
         "instructions": {
             "type": "ARRAY",
             "items": {
@@ -151,7 +155,11 @@ slip stitch) -- do not leave English abbreviations like 'sc'/'dc'/'ch' \
 untranslated, and do not invent terminology that isn't standard. \
 Preserve the exact structure: return exactly the same number of \
 instruction entries, in the same order, with exactly the same number of \
-steps in each entry as given below -- only translate the text itself.
+steps in each entry as given below -- only translate the text itself. \
+"materials" and "abbreviations" are lists of lines: return exactly as many \
+lines as given, one translated line for each, in the same order -- never \
+merge or split lines -- and keep each line's leading marker ("#", "##", \
+"> ", "- ", "* ", "1.") exactly as it is.
 {glossary_section}
 Pattern JSON:
 {pattern_json}
@@ -164,7 +172,11 @@ English crochet/knitting stitch abbreviations (e.g. sc, dc, hdc, ch, sl \
 st) rather than spelling out or transliterating the Hebrew stitch names. \
 Preserve the exact structure: return exactly the same number of \
 instruction entries, in the same order, with exactly the same number of \
-steps in each entry as given below -- only translate the text itself.
+steps in each entry as given below -- only translate the text itself. \
+"materials" and "abbreviations" are lists of lines: return exactly as many \
+lines as given, one translated line for each, in the same order -- never \
+merge or split lines -- and keep each line's leading marker ("#", "##", \
+"> ", "- ", "* ", "1.") exactly as it is.
 
 Pattern JSON:
 {pattern_json}
@@ -486,6 +498,29 @@ def _call_gemini(
         raise TranslationError(f"Gemini returned an unexpected response shape: {exc}") from exc
 
 
+def _lines(text: str | None) -> list[str]:
+    """`text`'s non-empty lines, as the page splits materials and
+    abbreviations (utils/patternText's parseLines)."""
+    return [line.strip() for line in (text or "").split("\n") if line.strip()]
+
+
+def _translated_lines(field: str, original: str | None, translated) -> str | None:
+    """The translated lines of `field` joined back into text, checking the
+    line count matches the original's -- the page pairs translated lines
+    with the original's by position, and silently shows the original
+    instead when the counts differ. A mismatch fails the translation, the
+    same as a wrong step count."""
+    lines = _lines(original)
+    if not lines:
+        return original
+    translated = [str(line).strip() for line in (translated or []) if str(line).strip()]
+    if len(translated) != len(lines):
+        raise TranslationError(
+            f"Translation returned {len(translated)} lines of {field}, expected {len(lines)}."
+        )
+    return "\n".join(translated)
+
+
 def _build_translated_instructions(
     parts: list[tuple[str, list[str]]], translated_parts: list[dict], field_suffix: str
 ) -> dict:
@@ -543,8 +578,8 @@ def translate_pattern_to_hebrew(
     parts = list(instructions.items())
     pattern_for_model = {
         "title": title or "",
-        "materials": materials or "",
-        "abbreviations": abbreviations or "",
+        "materials": _lines(materials),
+        "abbreviations": _lines(abbreviations),
         "instructions": [{"heading": name, "steps": steps} for name, steps in parts],
     }
     glossary_section = _build_glossary_section(_load_glossary())
@@ -562,8 +597,8 @@ def translate_pattern_to_hebrew(
     instructions_he = _build_translated_instructions(parts, translated_parts, "he")
     return (
         translated.get("title") or title,
-        translated.get("materials") or materials,
-        translated.get("abbreviations") or abbreviations,
+        _translated_lines("materials", materials, translated.get("materials")),
+        _translated_lines("abbreviations", abbreviations, translated.get("abbreviations")),
         instructions_he,
     )
 
@@ -587,8 +622,8 @@ def translate_pattern_to_english(
     parts = list(instructions.items())
     pattern_for_model = {
         "title": title or "",
-        "materials": materials or "",
-        "abbreviations": abbreviations or "",
+        "materials": _lines(materials),
+        "abbreviations": _lines(abbreviations),
         "instructions": [{"heading": name, "steps": steps} for name, steps in parts],
     }
     prompt = _PROMPT_TEMPLATE_TO_ENGLISH.format(
@@ -604,7 +639,7 @@ def translate_pattern_to_english(
     instructions_en = _build_translated_instructions(parts, translated_parts, "en")
     return (
         translated.get("title") or title,
-        translated.get("materials") or materials,
-        translated.get("abbreviations") or abbreviations,
+        _translated_lines("materials", materials, translated.get("materials")),
+        _translated_lines("abbreviations", abbreviations, translated.get("abbreviations")),
         instructions_en,
     )

@@ -138,6 +138,9 @@ export interface ChartGrid {
   row_count: number;
   palette: ChartGridPaletteEntry[];
   cells: number[];
+  /** The current user's marked cells (row-major indices, sorted); always
+   * empty for a guest, whose marks are kept in the browser instead. */
+  marked_cells?: number[];
 }
 
 /** One pattern the current user has stale progress on -- drives the
@@ -202,6 +205,9 @@ export interface PreviewResponse {
    * backend/app/patterns/routes.py. */
   already_shared_with_you: number | null;
   draft: PatternDraft | null;
+  /** A PDF's first page as a JPEG data URL (POST /preview-upload only),
+   * offered as the pattern's photo on the review page. */
+  photo?: string | null;
 }
 
 /** One notification type this app knows about -- must match

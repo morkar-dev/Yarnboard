@@ -17,7 +17,7 @@ from app.translation import TranslationError
 GROQ_KEY = "gsk_test_groq_key_value"
 GEMINI_KEY = "AIza-test-gemini-key"
 # A complete translation answer: Groq's answers are checked against the schema.
-PATTERN = {"title": "Hat", "materials": "", "abbreviations": "", "instructions": [{"heading": "Body", "steps": ["ch 4"]}]}
+PATTERN = {"title": "Hat", "materials": [], "abbreviations": [], "instructions": [{"heading": "Body", "steps": ["ch 4"]}]}
 
 
 class FakeResponse:
