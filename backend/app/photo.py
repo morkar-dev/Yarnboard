@@ -57,3 +57,31 @@ def process_upload(raw_bytes: bytes) -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=JPEG_QUALITY, optimize=True)
     return buffer.getvalue()
+
+
+# Resolution the first page of an uploaded PDF is drawn at: about 1300 px
+# tall for an A4/Letter page, then fitted to MAX_DIMENSION like any upload.
+PDF_PAGE_DPI = 110
+
+
+def pdf_first_page(pdf_bytes: bytes) -> bytes | None:
+    """
+    A JPEG picture of a PDF's first page, processed like an uploaded photo
+    -- offered as the pattern's photo when a pattern is submitted from a
+    PDF (most pattern PDFs open with a picture of the finished piece), the
+    way a photographed pattern offers its first photo. None when the page
+    can't be drawn (a damaged or encrypted PDF): the pattern itself can
+    still be read, it just comes without a photo.
+    """
+    import pdfplumber  # only needed here; keeps photo.py light to import
+
+    try:
+        with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+            if not pdf.pages:
+                return None
+            page = pdf.pages[0].to_image(resolution=PDF_PAGE_DPI).original
+        buffer = io.BytesIO()
+        page.convert("RGB").save(buffer, format="JPEG", quality=JPEG_QUALITY)
+        return process_upload(buffer.getvalue())
+    except Exception:  # noqa: BLE001 -- any failure just means no photo
+        return None
