@@ -146,12 +146,33 @@ def send_pattern_shared_email(to_email: str, sharer_username: str, pattern) -> N
 _URL_RE = re.compile(r"https?://[^\s<>\"']+")
 
 
+# The icon tags an update's lines may start with ("[camera] Photos work
+# again.") and the emoji the email shows for each -- the Updates page draws
+# the site's own icon instead (frontend/src/utils/updateBody.tsx's
+# UPDATE_ICONS; keep the two lists in step). Unknown tags stay as written.
+UPDATE_ICON_EMOJI = {
+    "bell": "🔔", "bolt": "⚡", "camera": "📷", "checklist": "✅", "file": "📄",
+    "globe": "🌐", "grid": "🧶", "heart": "❤️", "link": "🔗", "lock": "🔒",
+    "monitor": "🖥️", "note": "📝", "pencil": "✏️", "phone": "📱", "search": "🔍",
+    "share": "📤", "shield": "🛡️", "text": "📋", "wrench": "🔧",
+}
+_ICON_TAG_RE = re.compile(r"^\[([a-z]+)\]\s+", re.M)
+
+
+def _icon_tags_to_emoji(body: str) -> str:
+    return _ICON_TAG_RE.sub(
+        lambda m: f"{UPDATE_ICON_EMOJI[m.group(1)]} " if m.group(1) in UPDATE_ICON_EMOJI else m.group(0),
+        body,
+    )
+
+
 def render_newsletter_body(body: str) -> str:
     """The admin's plain-text newsletter as safe HTML: everything escaped,
     blank lines start a new paragraph, single line breaks stay, and
-    http(s) links become clickable. The same function renders the admin
-    page's preview, so what they see is what subscribers get."""
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
+    http(s) links become clickable, and icon tags become emoji (see
+    UPDATE_ICON_EMOJI). The same function renders the admin page's
+    preview, so what they see is what subscribers get."""
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", _icon_tags_to_emoji(body).strip()) if p.strip()]
     rendered = []
     for paragraph in paragraphs:
         escaped = html.escape(paragraph)
