@@ -5,12 +5,16 @@ scraper._pdf_author for the order of sources.
 
 PDFs are built in-test (make_pdf) so each case controls exactly which
 metadata and text the file carries."""
+import base64
 import io
 import time
 import zlib
 
 import pytest
 
+from PIL import Image
+
+from app import photo
 from app.extensions import db
 from app.models import User
 from app.scraper import XMP_MAX_BYTES, _pdf_author, parse_pattern_pdf
@@ -161,6 +165,37 @@ def test_the_pdf_check_uses_the_file_bytes_not_its_name(client):
     response = _upload(client, b"<html><body><h1>Not a PDF</h1></body></html>", filename="sneaky.pdf")
     assert response.status_code == 400
     assert response.get_json()["code"] == "url_required"
+
+
+# --- The photo: a picture of the PDF's first page --------------------------
+
+
+def test_pdf_upload_offers_its_first_page_as_the_photo(client):
+    _register_and_login(client)
+    body = _upload(client, make_pdf()).get_json()
+    prefix = "data:image/jpeg;base64,"
+    assert body["photo"].startswith(prefix)
+    image = Image.open(io.BytesIO(base64.b64decode(body["photo"][len(prefix):])))
+    assert image.format == "JPEG"
+    # a portrait page stays portrait, fitted inside the usual photo size
+    assert image.height > image.width
+    assert max(image.size) <= photo.MAX_DIMENSION
+
+
+def test_saved_web_page_comes_with_no_page_photo(client):
+    _register_and_login(client)
+    html = b"<html><body><h1>Cozy Beanie</h1><h2>Materials</h2><ul><li>yarn</li></ul></body></html>"
+    body = _upload(client, html, filename="page.html", url="https://example.com/beanie").get_json()
+    assert body["photo"] is None
+
+
+def test_a_pdf_page_that_cant_be_drawn_just_means_no_photo(client, monkeypatch):
+    _register_and_login(client)
+    monkeypatch.setattr(photo, "PDF_PAGE_DPI", "not a number")
+    response = _upload(client, make_pdf())
+    assert response.status_code == 200
+    assert response.get_json()["photo"] is None
+    assert response.get_json()["draft"]["title"] == "Cozy Beanie"
 
 
 # --- The author, from the file itself ---------------------------------------

@@ -33,6 +33,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
+import base64
 import uuid
 
 from .. import photo, transcription, translation
@@ -231,12 +232,15 @@ def _optional_source_url(raw: str | None):
     return url, None
 
 
-def _draft_response(draft: dict, url: str, user_id: int):
+def _draft_response(draft: dict, url: str, user_id: int, page_photo: bytes | None = None):
     return jsonify({
         "duplicate": False,
         "existing_pattern_id": None,
         "already_shared_with_you": _shared_pattern_id(url, user_id) if url else None,
         "draft": draft,
+        # A PDF's first page as a JPEG data URL, offered as the pattern's
+        # photo on the review page -- see preview_pattern_from_upload.
+        "photo": f"data:image/jpeg;base64,{base64.b64encode(page_photo).decode()}" if page_photo else None,
     }), 200
 
 
@@ -405,7 +409,7 @@ def preview_pattern_from_upload():
         description: A saved HTML page or a PDF (sniffed by content, not filename)
     responses:
       200:
-        description: Either {duplicate:true, existing_pattern_id} or {duplicate:false, draft}
+        description: Either {duplicate:true, existing_pattern_id} or {duplicate:false, draft, photo} -- photo is a PDF's first page as a JPEG data URL, or null
       400:
         description: html_file missing, url missing for saved HTML, or url not http(s)
       401:
@@ -458,7 +462,12 @@ def preview_pattern_from_upload():
             "code": "file_parse_error",
         }), 502
 
-    return _draft_response(draft, url, user_id)
+    # Pattern PDFs usually open with a picture of the finished piece, so
+    # the first page is offered as the pattern's photo -- the review page
+    # attaches it after saving (unless unticked), the same way a
+    # photographed pattern's first photo is.
+    page_photo = photo.pdf_first_page(raw_bytes) if is_pdf else None
+    return _draft_response(draft, url, user_id, page_photo)
 
 
 @patterns_bp.route("/submit", methods=["POST"])
