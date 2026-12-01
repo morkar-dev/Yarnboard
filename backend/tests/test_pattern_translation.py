@@ -273,7 +273,7 @@ class _FakeGeminiResponse:
         return self._payload
 
 
-def _gemini_payload(instructions):
+def _gemini_payload(instructions, materials=("HE:materials",), abbreviations=("HE:abbrev",)):
     return {
         "candidates": [
             {
@@ -283,8 +283,8 @@ def _gemini_payload(instructions):
                             "text": json.dumps(
                                 {
                                     "title": "HE:title",
-                                    "materials": "HE:materials",
-                                    "abbreviations": "HE:abbrev",
+                                    "materials": list(materials),
+                                    "abbreviations": list(abbreviations),
                                     "instructions": [
                                         {"heading": f"HE:{name}", "steps": [f"HE:{s}" for s in steps]}
                                         for name, steps in instructions.items()
@@ -589,3 +589,58 @@ def test_gemini_key_goes_in_a_header_never_the_url(monkeypatch):
     url, headers = calls[0]
     assert headers == {"x-goog-api-key": "AIza-test-key-12345"}
     assert "AIza-test-key-12345" not in url
+
+
+MATERIALS = "# Yarn\n- 1 ball DK cotton\n\n> any colour works\n- 4 mm hook"
+
+
+@pytest.mark.parametrize(
+    "translate", [translation.translate_pattern_to_hebrew, translation.translate_pattern_to_english]
+)
+def test_materials_and_abbreviations_are_translated_line_for_line(monkeypatch, translate):
+    """Both directions send materials/abbreviations as lists of lines and
+    join the answer back line for line, so the page can pair each
+    translated line with the original (MaterialsChecklist)."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    sent = {}
+
+    def fake_post(url, headers, json, timeout):
+        sent["prompt"] = json["contents"][0]["parts"][0]["text"]
+        return _FakeGeminiResponse(_gemini_payload(
+            INSTRUCTIONS,
+            materials=["# T:Yarn", "- T:1 ball", "> T:any colour", "- T:hook"],
+            abbreviations=["T:k: knit", "T:p: purl"],
+        ))
+
+    monkeypatch.setattr(translation.requests, "post", fake_post)
+    _, materials, abbreviations, _ = translate("Title", MATERIALS, "k: knit\np: purl", INSTRUCTIONS)
+
+    assert '"# Yarn",' in sent["prompt"] and '"- 4 mm hook"' in sent["prompt"]
+    assert materials == "# T:Yarn\n- T:1 ball\n> T:any colour\n- T:hook"
+    assert abbreviations == "T:k: knit\nT:p: purl"
+
+
+@pytest.mark.parametrize(
+    "translate", [translation.translate_pattern_to_hebrew, translation.translate_pattern_to_english]
+)
+def test_materials_with_a_different_line_count_fail_the_translation(monkeypatch, translate):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    merged = ["T:Yarn, 1 ball, any colour, hook"]
+    monkeypatch.setattr(
+        translation.requests, "post",
+        lambda url, headers, json, timeout: _FakeGeminiResponse(_gemini_payload(INSTRUCTIONS, materials=merged)),
+    )
+    with pytest.raises(translation.TranslationError, match="1 lines of materials, expected 4"):
+        translate("Title", MATERIALS, "k: knit", INSTRUCTIONS)
+
+
+def test_empty_materials_stay_empty(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        translation.requests, "post",
+        lambda url, headers, json, timeout: _FakeGeminiResponse(
+            _gemini_payload(INSTRUCTIONS, materials=[], abbreviations=[])
+        ),
+    )
+    _, materials, abbreviations, _ = translation.translate_pattern_to_english("Title", "", None, INSTRUCTIONS)
+    assert materials == "" and abbreviations is None
