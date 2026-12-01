@@ -268,6 +268,11 @@ def parse_pattern_pdf(pdf_bytes: bytes, source_url: str | None) -> dict:
     except Exception as exc:
         raise ScraperError(f"Could not read this PDF: {exc}") from exc
 
+    if _is_visual_order_hebrew(lines):
+        mirror = _needs_bracket_mirroring(lines)
+        lines = [_reverse_visual_line(line, mirror) for line in lines]
+        label_texts = {_reverse_visual_line(text, mirror) for text in label_texts}
+
     if metadata_title and metadata_title.strip():
         title = _strip_site_name_suffix(metadata_title.strip())
     elif lines:
@@ -293,6 +298,70 @@ def parse_pattern_pdf(pdf_bytes: bytes, source_url: str | None) -> dict:
         # so both parsers return the same shape.
         "photo_url": None,
     }
+
+
+# Some PDF makers (older Word exports, some Israeli pattern sites) store
+# Hebrew in *visual* order -- the letters as they sit on the page, left to
+# right -- so pdfplumber hands back every Hebrew line reversed ("םירמוח"
+# for "חומרים"). Final-form letters tell the two orders apart: in real
+# Hebrew they only ever end a word, so a document whose Hebrew words more
+# often *start* with one is reversed.
+_HEBREW_WORD = re.compile(r"[\u05d0-\u05ea\u05f0-\u05f4'\"]{2,}")
+_HEBREW_FINALS = "ךםןףץ"
+# Runs kept left-to-right when a reversed line is flipped back: numbers,
+# Latin words and stitch counts ("2sc", "4.5mm", "R12") must not be
+# reversed along with the Hebrew around them.
+_LTR_TOKEN = r"[A-Za-z0-9](?:[A-Za-z0-9.,:/%+\-_'\"]*[A-Za-z0-9%])?"
+_LATIN_TOKEN = r"[0-9.,:/%+\-_'\"]*[A-Za-z][A-Za-z0-9.,:/%+\-_'\"]*"
+# How a PDF lays out left-to-right text inside a Hebrew line (the Unicode
+# bidi rules): Latin words next to each other form one run, and so do
+# numbers that follow them ("STITCH BOX", "inc 6"); a list of plain
+# numbers between Hebrew words does not ("3, 4, 5" sits on the page as
+# "5 ,4 ,3"), so each number is its own run. Matched on the already
+# reversed line, where a run's own words come back to front.
+_LTR_RUN = re.compile(rf"(?:{_LTR_TOKEN}\s+)*{_LATIN_TOKEN}(?:\s+{_LATIN_TOKEN})*|{_LTR_TOKEN}")
+_MIRRORED = str.maketrans("()[]{}<>", ")(][}{><")
+
+
+def _is_visual_order_hebrew(lines: list[str]) -> bool:
+    """Whether this PDF's Hebrew came out reversed (see above)."""
+    starts = ends = 0
+    for line in lines:
+        for word in _HEBREW_WORD.findall(line):
+            starts += word[0] in _HEBREW_FINALS
+            ends += word[-1] in _HEBREW_FINALS
+    return starts > ends
+
+
+def _needs_bracket_mirroring(lines: list[str]) -> bool:
+    """Whether reversing this PDF's Hebrew lines also needs "(" and ")"
+    swapped. PDF makers differ: most store the bracket that's drawn, which
+    reads correctly once the line is reversed; some store the logical one,
+    which then faces the wrong way. Decided by which reading opens more
+    brackets before closing them."""
+    right = wrong = 0
+    for line in lines:
+        if not re.search(r"[\u0590-\u05ff]", line):
+            continue
+        flipped = line[::-1]
+        opening, closing = flipped.find("("), flipped.find(")")
+        if opening >= 0 and closing >= 0:
+            right += opening < closing
+            wrong += closing < opening
+    return wrong > right
+
+
+def _reverse_visual_line(line: str, mirror: bool = False) -> str:
+    """One visual-order line back in reading order: the whole line
+    reversed (brackets swapped too when `mirror`, see
+    _needs_bracket_mirroring), then each Latin/number run turned back the
+    right way round. Lines with no Hebrew are untouched."""
+    if not re.search(r"[\u0590-\u05ff]", line):
+        return line
+    flipped = line[::-1]
+    if mirror:
+        flipped = flipped.translate(_MIRRORED)
+    return _LTR_RUN.sub(lambda m: m.group(0)[::-1], flipped)
 
 
 # Author/Creator values that name nobody: what an OS, an office suite or a
