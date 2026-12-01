@@ -274,6 +274,22 @@ def test_body_is_escaped_with_paragraphs_and_links():
     )
 
 
+def test_icon_tags_become_emoji_in_the_email():
+    rendered = email_module.render_newsletter_body("[camera] Photos from PDFs.\n[unicorn] Stays as written.")
+
+    assert rendered == "<p>📷 Photos from PDFs.<br>[unicorn] Stays as written.</p>"
+
+
+def test_every_icon_the_page_draws_has_an_emoji():
+    """The Updates page and the email must know the same icon tags."""
+    import re
+    from pathlib import Path
+
+    source = (Path(__file__).parents[2] / "frontend/src/utils/updateBody.tsx").read_text(encoding="utf-8")
+    block = source[source.index("const UPDATE_ICONS"):source.index("};", source.index("const UPDATE_ICONS"))]
+    assert set(re.findall(r"^\s+([a-z]+):", block, re.M)) == set(email_module.UPDATE_ICON_EMOJI)
+
+
 def test_javascript_links_are_not_linked():
     rendered = email_module.render_newsletter_body("javascript:alert(1)")
 
