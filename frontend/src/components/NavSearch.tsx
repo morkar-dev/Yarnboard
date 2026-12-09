@@ -3,10 +3,11 @@
  * box about half the navbar row wide. On md+ screens the box floats over
  * the nav links instead of pushing them (a logged-in navbar has no free
  * room for it); inside the collapsed mobile menu it's simply full width.
- * Submitting goes to /community?q=..., which filters the community
- * library server-side (see GET /api/patterns/community's `q`). Escape or
+ * Submitting goes to /patterns?q=..., which searches every pattern the
+ * visitor can open -- public ones, plus their own and those shared with
+ * them -- server-side (see GET /api/patterns/library's `q`). Escape or
  * clicking away collapses it; the typed query is kept for next time, and
- * the community page itself shows what was searched.
+ * the Patterns page itself shows what was searched.
  */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Form } from "react-bootstrap";
@@ -19,12 +20,12 @@ export default function NavSearch() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
-  const currentQuery = pathname === "/community" ? (searchParams.get("q") ?? "") : "";
+  const currentQuery = pathname === "/patterns" ? (searchParams.get("q") ?? "") : "";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(currentQuery);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Keep the box in step with the URL (back/forward, the community
+  // Keep the box in step with the URL (back/forward, the Patterns
   // page's own "clear search" link).
   useEffect(() => {
     setQuery(currentQuery);
@@ -41,7 +42,7 @@ export default function NavSearch() {
       return;
     }
     const q = query.trim();
-    navigate(q ? `/community?q=${encodeURIComponent(q)}` : "/community");
+    navigate(q ? `/patterns?q=${encodeURIComponent(q)}` : "/patterns");
     setOpen(false);
   }
 

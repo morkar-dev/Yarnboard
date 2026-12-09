@@ -110,7 +110,7 @@ test.describe("logged in", () => {
 
     await cell(page, 5).click();
     // Leave inside the save's pause: the waiting save is sent on the way out.
-    await page.getByRole("link", { name: "Community" }).first().click();
+    await page.getByRole("link", { name: "Patterns", exact: true }).first().click();
 
     await expect.poll(() => store.marks).toEqual([5]);
   });

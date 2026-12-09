@@ -64,6 +64,13 @@ export interface Pattern {
    * which an edit-level share can't do even though can_edit is true for
    * them. */
   can_manage: boolean;
+  /** Only in GET /api/patterns/library's items: how this viewer has it --
+   * "mine" (they uploaded it), "shared" (someone shared it with them) or
+   * "public" (in the community, not theirs). */
+  access?: "mine" | "shared" | "public";
+  /** Only in GET /api/patterns/library's items: whether it's in this
+   * viewer's saved list (always false for guests). */
+  is_saved?: boolean;
 }
 
 /** One user a pattern has been individually shared with (see POST/GET/

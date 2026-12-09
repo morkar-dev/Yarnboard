@@ -42,7 +42,7 @@ test("sharing a pattern creates an in-app notification the recipient can open an
 
   const bobContext = await browser.newContext({ storageState: "e2e/.auth/bob.json" });
   const bobPage = await bobContext.newPage();
-  await bobPage.goto("/community");
+  await bobPage.goto("/patterns");
 
   const bell = bobPage.getByRole("button", { name: "Notifications" });
   await expect(bell).toContainText("1");
@@ -65,7 +65,7 @@ test("mark all read clears the unread badge", async ({ page, browser }) => {
 
   const bobContext = await browser.newContext({ storageState: "e2e/.auth/bob.json" });
   const bobPage = await bobContext.newPage();
-  await bobPage.goto("/community");
+  await bobPage.goto("/patterns");
 
   const bell = bobPage.getByRole("button", { name: "Notifications" });
   await expect(bell).toContainText("1");
@@ -87,7 +87,7 @@ test("a disabled email channel suppresses the email send while in-app still fire
 
   const carolContext = await browser.newContext({ storageState: "e2e/.auth/carol.json" });
   const carolPage = await carolContext.newPage();
-  await carolPage.goto("/community");
+  await carolPage.goto("/patterns");
   await expect(carolPage.getByRole("button", { name: "Notifications" })).toContainText("1");
   await carolContext.close();
 

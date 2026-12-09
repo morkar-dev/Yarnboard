@@ -1595,20 +1595,84 @@ def community_patterns():
     """
     user_id = get_current_user_id()
 
-    query = Pattern.query.filter_by(is_public=True)
-    search = (request.args.get("q") or "").strip()
-    if search:
-        # Escape LIKE wildcards so a search for "100%" means the text.
-        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        like = f"%{escaped}%"
-        query = query.filter(or_(
-            Pattern.title.ilike(like, escape="\\"),
-            Pattern.title_he.ilike(like, escape="\\"),
-            Pattern.title_en.ilike(like, escape="\\"),
-            Pattern.author.ilike(like, escape="\\"),
-        ))
+    query = _matching(Pattern.query.filter_by(is_public=True), request.args.get("q"))
     patterns = query.order_by(Pattern.created_at.desc()).all()
     return jsonify([p.to_dict(current_user_id=user_id) for p in patterns]), 200
+
+
+def _matching(query, search: str | None):
+    """Narrow `query` to patterns whose title (in any language) or author
+    contains `search`, case-insensitively. No-op for an empty search."""
+    search = (search or "").strip()
+    if not search:
+        return query
+    # Escape LIKE wildcards so a search for "100%" means the text.
+    escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    like = f"%{escaped}%"
+    return query.filter(or_(
+        Pattern.title.ilike(like, escape="\\"),
+        Pattern.title_he.ilike(like, escape="\\"),
+        Pattern.title_en.ilike(like, escape="\\"),
+        Pattern.author.ilike(like, escape="\\"),
+    ))
+
+
+@patterns_bp.route("/library", methods=["GET"])
+def library_patterns():
+    """Every pattern this viewer can open, newest first: public ones, plus
+    -- when logged in -- their own uploads (public or private) and patterns
+    shared with them. This is the one list behind the Patterns page and
+    the navbar search, replacing the separate community / mine / saved /
+    shared-with-me views (those endpoints stay for older clients).
+
+    Admins get the same list as anyone else: other users' private
+    patterns they could open as admins aren't part of their library.
+
+    Each item adds two per-viewer fields to Pattern.to_dict():
+      - access: "mine" (you uploaded it), "shared" (someone shared it with
+        you) or "public" (in the community, not yours)
+      - is_saved: whether it's in your saved list (always false for guests)
+
+    `q` (optional) narrows the list like /community's search.
+    ---
+    tags: [Patterns]
+    parameters:
+      - in: query
+        name: q
+        type: string
+        required: false
+    responses:
+      200:
+        description: Patterns visible to this viewer (optionally matching q), newest first
+    """
+    user_id = get_current_user_id()
+    user = User.query.get(user_id) if user_id else None
+
+    visible = Pattern.is_public.is_(True)
+    shared_ids: set[int] = set()
+    saved_ids: set[int] = set()
+    if user:
+        shared_ids = {
+            share.pattern_id for share in PatternShare.query.filter_by(user_id=user.id).all()
+        }
+        saved_ids = {p.id for p in user.saved_patterns}
+        visible = or_(visible, Pattern.uploader_id == user.id, Pattern.id.in_(shared_ids))
+
+    query = _matching(Pattern.query.filter(visible), request.args.get("q"))
+    patterns = query.order_by(Pattern.created_at.desc()).all()
+
+    def item(pattern: Pattern) -> dict:
+        data = pattern.to_dict(current_user_id=user_id)
+        if user and pattern.uploader_id == user.id:
+            data["access"] = "mine"
+        elif pattern.id in shared_ids:
+            data["access"] = "shared"
+        else:
+            data["access"] = "public"
+        data["is_saved"] = pattern.id in saved_ids
+        return data
+
+    return jsonify([item(p) for p in patterns]), 200
 
 
 @patterns_bp.route("/shared-with-me", methods=["GET"])

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Container, Spinner } from "react-bootstrap";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Footer from "./components/Footer";
 import NavBar from "./components/NavBar";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -10,24 +10,31 @@ import HomePage from "./pages/HomePage";
 // Every page but the landing page is its own chunk, so a first visit only
 // downloads what the home page needs (the speed audit's "unused JavaScript").
 const AdminNewsletterPage = lazy(() => import("./pages/AdminNewsletterPage"));
-const CommunityPage = lazy(() => import("./pages/CommunityPage"));
 const EditPatternPage = lazy(() => import("./pages/EditPatternPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
-const MySavedPage = lazy(() => import("./pages/MySavedPage"));
-const MyUploadsPage = lazy(() => import("./pages/MyUploadsPage"));
 const NotificationSettingsPage = lazy(
   () => import("./pages/NotificationSettingsPage"),
 );
+const PatternsPage = lazy(() => import("./pages/PatternsPage"));
 const PatternDetailPage = lazy(() => import("./pages/PatternDetailPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
 const ReviewPatternPage = lazy(() => import("./pages/ReviewPatternPage"));
-const SharedWithMePage = lazy(() => import("./pages/SharedWithMePage"));
 const StitchFiddlePage = lazy(() => import("./pages/StitchFiddlePage"));
 const SubmitPatternPage = lazy(() => import("./pages/SubmitPatternPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
 const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
 const UpdatesPage = lazy(() => import("./pages/UpdatesPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+
+/** The old list pages (Community, My Uploads, My Saved, Shared with Me)
+ * are now filters on the one Patterns page; their URLs -- bookmarks,
+ * emails, links already shared -- land there, keeping any search. */
+function ToPatterns({ show }: { show?: string }) {
+  const params = new URLSearchParams(useLocation().search);
+  if (show) params.set("show", show);
+  const search = params.toString();
+  return <Navigate to={`/patterns${search ? `?${search}` : ""}`} replace />;
+}
 
 export default function App() {
   return (
@@ -47,7 +54,8 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
-            <Route path="/community" element={<CommunityPage />} />
+            <Route path="/patterns" element={<PatternsPage />} />
+            <Route path="/community" element={<ToPatterns />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/pattern/:id" element={<PatternDetailPage />} />
             <Route
@@ -71,7 +79,7 @@ export default function App() {
               path="/mine"
               element={
                 <ProtectedRoute>
-                  <MyUploadsPage />
+                  <ToPatterns show="mine" />
                 </ProtectedRoute>
               }
             />
@@ -79,7 +87,7 @@ export default function App() {
               path="/saved"
               element={
                 <ProtectedRoute>
-                  <MySavedPage />
+                  <ToPatterns show="saved" />
                 </ProtectedRoute>
               }
             />
@@ -87,7 +95,7 @@ export default function App() {
               path="/shared-with-me"
               element={
                 <ProtectedRoute>
-                  <SharedWithMePage />
+                  <ToPatterns show="shared" />
                 </ProtectedRoute>
               }
             />

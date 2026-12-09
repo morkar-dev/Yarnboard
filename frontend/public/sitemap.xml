@@ -16,18 +16,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.yarnboard.net/" />
   </url>
   <url>
-    <loc>https://www.yarnboard.net/community</loc>
+    <loc>https://www.yarnboard.net/patterns</loc>
     <lastmod>2026-11-25</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.yarnboard.net/community" />
-    <xhtml:link rel="alternate" hreflang="he" href="https://www.yarnboard.net/he/community" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.yarnboard.net/community" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.yarnboard.net/patterns" />
+    <xhtml:link rel="alternate" hreflang="he" href="https://www.yarnboard.net/he/patterns" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.yarnboard.net/patterns" />
   </url>
   <url>
-    <loc>https://www.yarnboard.net/he/community</loc>
+    <loc>https://www.yarnboard.net/he/patterns</loc>
     <lastmod>2026-11-25</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://www.yarnboard.net/community" />
-    <xhtml:link rel="alternate" hreflang="he" href="https://www.yarnboard.net/he/community" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.yarnboard.net/community" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.yarnboard.net/patterns" />
+    <xhtml:link rel="alternate" hreflang="he" href="https://www.yarnboard.net/he/patterns" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.yarnboard.net/patterns" />
   </url>
   <url>
     <loc>https://www.yarnboard.net/terms</loc>

@@ -37,6 +37,9 @@ test("checking off a step as a guest carries that progress into a new account", 
   const token = readVerifyToken(email);
   expect(token).not.toBeNull();
   await page.goto(`/verify-email?token=${token}`);
+  // Wait for the verification to finish -- leaving mid-request let the
+  // login below race it and fail with "please verify your email".
+  await expect(page.getByRole("link", { name: "Go to login" })).toBeVisible();
 
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);

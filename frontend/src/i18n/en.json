@@ -10,11 +10,9 @@
   },
   "nav": {
     "brand": "Yarnboard",
-    "community": "Community",
+    "home": "Home",
+    "patterns": "Patterns",
     "submit": "Submit a Pattern",
-    "myUploads": "My Uploads",
-    "mySaved": "My Saved",
-    "sharedWithMe": "Shared with Me",
     "stitchFiddle": "Stitch Fiddle",
     "notificationSettings": "Notification settings",
     "greeting": "Hi, {{username}}",
@@ -90,9 +88,19 @@
       "backToLogin": "Back to login"
     }
   },
-  "community": {
-    "title": "Community Patterns",
+  "patterns": {
+    "title": "Patterns",
+    "filterLabel": "Show",
+    "all": "All",
+    "public": "Community",
+    "mine": "My uploads",
+    "shared": "Shared with me",
+    "saved": "Saved",
     "empty": "No patterns have been published yet.",
+    "emptyFiltered": "Nothing here yet.",
+    "submitOne": "Submit a pattern"
+  },
+  "community": {
     "guestNotice": "Browsing as a guest - you can view every pattern and check off steps as you go. Want to save patterns or upload your own?",
     "guestNoticeUploadLink": "See how uploading works",
     "guestNoticeSignupLink": "sign up",
@@ -100,20 +108,7 @@
     "searchResults_other": "{{count}} patterns matching \"{{query}}\".",
     "clearSearch": "Clear search"
   },
-  "myUploads": {
-    "title": "My Uploads",
-    "empty": "You haven't submitted any patterns yet.",
-    "submitOne": "Submit one"
-  },
-  "mySaved": {
-    "title": "My Saved Patterns",
-    "empty": "You haven't saved any patterns yet. Browse the",
-    "communityPage": "Community",
-    "emptyTail": "page to find some."
-  },
   "sharedWithMe": {
-    "title": "Shared with Me",
-    "empty": "Nobody has shared a pattern with you yet.",
     "alreadySharedWarning": "Someone already shared a pattern from this URL with you. You can view that one instead, or continue and save your own copy."
   },
   "notifications": {
@@ -166,7 +161,7 @@
     "guestPromptSignup": "sign up",
     "guestPromptTail": "to actually submit a pattern - uploads are tied to an account so you can edit them later.",
     "alreadyHaveIntro": "Already have this pattern saved? Check the",
-    "communityPage": "Community",
+    "communityPage": "Patterns",
     "alreadyHaveTail": "page first - Yarnboard avoids storing the same source URL twice.",
     "fetchFailedTitle": "That link didn't work",
     "whyBlocked": "Site blocks it",
@@ -255,7 +250,9 @@
   "patternCard": {
     "save": "Save",
     "removeSaved": "Remove from Saved",
-    "private": "Private"
+    "private": "Private",
+    "public": "Public",
+    "sharedWithYou": "Shared with you"
   },
   "visibility": {
     "public": "Public",

@@ -251,6 +251,15 @@ export function unsavePattern(patternId: number) {
   });
 }
 
+/** Every pattern this viewer can open -- public ones plus, when logged
+ * in, their own uploads and patterns shared with them -- each with
+ * `access` and `is_saved`. `query` (optional) narrows it like
+ * fetchCommunityPatterns. See GET /api/patterns/library. */
+export function fetchLibrary(query?: string) {
+  const q = query?.trim();
+  return request<Pattern[]>(`/api/patterns/library${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+}
+
 /** `query` (optional) narrows to patterns whose title -- in any language
  * -- or author contains it; see GET /api/patterns/community. */
 export function fetchCommunityPatterns(query?: string) {
