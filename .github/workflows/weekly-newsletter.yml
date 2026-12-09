@@ -1,0 +1,111 @@
+# Every Sunday at 09:00 Israel time: tell users what reached production
+# this week. Lists the pull requests merged into `main` since the newest
+# update on the Updates page, has the site's AI draft a short update in
+# English and Hebrew (POST /api/newsletter/weekly/draft), then publishes it
+# on the Updates page and emails every subscriber (/send). A week with no
+# user-facing change sends nothing.
+#
+# Needs the repository secret NEWSLETTER_CRON_TOKEN, equal to the same
+# variable on the production Render service.
+#
+# Run it by hand from the Actions tab: "dry_run" (on by default) only
+# writes the draft into the run summary, without saving or sending it.
+name: Weekly newsletter
+
+on:
+  schedule:
+    # Cron is UTC and Israel moves between UTC+2 and UTC+3, so both hours
+    # are scheduled and each run checks it's the one that is 09:00 there.
+    - cron: "0 6 * * 0"
+    - cron: "0 7 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only draft it (don't save or send)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: weekly-newsletter
+  cancel-in-progress: false
+
+jobs:
+  newsletter:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://www.yarnboard.net
+      GH_TOKEN: ${{ github.token }}
+      TOKEN: ${{ secrets.NEWSLETTER_CRON_TOKEN }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - name: Is it 09:00 in Israel?
+        id: time
+        if: github.event_name == 'schedule'
+        run: |
+          offset=$(TZ=Asia/Jerusalem date +%z | cut -c2-3)
+          want="0 $((9 - 10#$offset)) * * 0"
+          if [ "${{ github.event.schedule }}" != "$want" ]; then
+            echo "This run's schedule isn't 09:00 Israel time today; the other one is."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.time.outputs.skip != 'true'
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: List what reached production since the last update
+        id: changes
+        if: steps.time.outputs.skip != 'true'
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::The NEWSLETTER_CRON_TOKEN secret isn't set."; exit 1; fi
+          since=$(curl -fsS "$SITE/api/updates" | jq -r '.updates[0].sent_at // empty')
+          if [ -z "$since" ]; then echo "::error::Couldn't read the newest update's date."; exit 1; fi
+          # The last commit on main before that update: everything after it is new.
+          base=$(git rev-list -1 --first-parent --before="${since}Z" HEAD)
+          range="${base:+$base..}HEAD"
+          # Feature pull requests only -- not the dev -> main merges that carry them.
+          numbers=$(git log "$range" --merges --format=%s \
+            | sed -nE 's/^Merge pull request #([0-9]+) from (.*)$/\1 \2/p' \
+            | awk '$2 !~ /\/(dev|main)$/ {print $1}' | sort -un)
+          echo "Newest update: $since. Pull requests since: ${numbers:-none}"
+          echo '[]' > changes.json
+          for n in $numbers; do
+            gh pr view "$n" --json title,body \
+              | jq '{title, body: (.body // "" | gsub("🤖 Generated with.*"; ""))}' > pr.json
+            jq --slurpfile pr pr.json '. + $pr' changes.json > tmp.json && mv tmp.json changes.json
+          done
+          echo "count=$(jq length changes.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Draft the update
+        id: draft
+        if: steps.time.outputs.skip != 'true' && steps.changes.outputs.count != '0'
+        run: |
+          jq '{changes: .}' changes.json > request.json
+          curl -fsS -X POST "$SITE/api/newsletter/weekly/draft" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data @request.json > draft.json
+          if [ "$(jq '.draft == null' draft.json)" = "true" ]; then
+            echo "Nothing users would notice this week; no update." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "empty=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "### $(jq -r .draft.subject draft.json)"
+            echo '```'
+            jq -r .draft.body draft.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish and email it
+        if: steps.time.outputs.skip != 'true' && steps.changes.outputs.count != '0' && steps.draft.outputs.empty != 'true' && env.DRY_RUN != 'true'
+        run: |
+          jq .draft draft.json > send.json
+          curl -fsS -X POST "$SITE/api/newsletter/weekly/send" \
+            -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            --data @send.json | jq '{sent, update_id}' | tee -a "$GITHUB_STEP_SUMMARY"
