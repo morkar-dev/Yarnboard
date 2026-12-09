@@ -345,7 +345,8 @@
     "translationPartHeadingAria": "Translated heading of part \"{{part}}\"",
     "translationStepAria": "Translation of step {{number}} of \"{{part}}\"",
     "translationInstructionsHeading": "Instructions",
-    "translationReviewedNotice": "Marking these fields as saved also marks the translation as reviewed."
+    "translationReviewedNotice": "Marking these fields as saved also marks the translation as reviewed.",
+    "translationFollowsNotice": "You changed the original, so the translation will be updated to match when you save: removed lines are dropped, moved lines and lines that became headings or notes keep their translation, and new or changed lines are translated automatically. Corrections you make below are kept."
   },
   "stitchFiddle": {
     "title": "Stitch Fiddle Charts",

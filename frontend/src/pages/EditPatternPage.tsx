@@ -143,6 +143,13 @@ export default function EditPatternPage() {
   if (loading) return <Spinner animation="border" variant="primary" />;
   if (notFound || !pattern || !draft) return <p className="text-muted">{t("editPattern.notFound")}</p>;
 
+  // The original's text as loaded vs now -- when it differs, the
+  // translations below get reshaped to match on save (see handleSave).
+  const loaded = patternToDraft(pattern);
+  const originalChanged =
+    JSON.stringify([loaded.title, loaded.materials, loaded.abbreviations, loaded.instructions]) !==
+    JSON.stringify([draft.title, draft.materials, draft.abbreviations, draft.instructions]);
+
   if (!pattern.can_edit) {
     return <Alert variant="danger">{t("editPattern.permissionDenied")}</Alert>;
   }
@@ -221,14 +228,12 @@ export default function EditPatternPage() {
     try {
       // heDraft/enDraft fields are only attached when that translation
       // already exists to edit -- see patternToHeDraft/patternToEnDraft.
-      // If the primary-content instructions above were also restructured
-      // in this same save (parts/steps added, removed, or reordered),
-      // the backend rejects the whole request rather than accepting a
-      // translation that no longer structurally matches (see
-      // _validate_translated_instructions in
-      // backend/app/patterns/routes.py) -- a real but rare edge case,
-      // surfaced via the normal error Alert below rather than specially
-      // handled here.
+      // They're sent shaped like the original as it was loaded; when the
+      // original was also changed in this save (lines added, removed,
+      // moved, or turned into headings/notes), the backend reshapes each
+      // translation to match, keeping any corrections made here and
+      // translating only new or changed lines (see
+      // backend/app/translation_sync.py).
       const payload: PatternEditPayload = {
         ...draft,
         ...(heDraft
@@ -310,6 +315,12 @@ export default function EditPatternPage() {
       </Form>
 
       <PatternReviewForm draft={draft} onChange={setDraft} />
+
+      {originalChanged && (heDraft || enDraft) && (
+        <Alert variant="info" className="mt-4 mb-0">
+          {t("editPattern.translationFollowsNotice")}
+        </Alert>
+      )}
 
       <div className="mt-4 pt-4 border-top">
         <h2 className="h4 mb-3">{t("editPattern.translationHeadingHe")}</h2>

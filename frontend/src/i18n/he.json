@@ -346,7 +346,8 @@
     "translationPartHeadingAria": "כותרת מתורגמת לחלק \"{{part}}\"",
     "translationStepAria": "תרגום שלב {{number}} מתוך \"{{part}}\"",
     "translationInstructionsHeading": "הוראות",
-    "translationReviewedNotice": "שמירת השדות האלה גם מסמנת את התרגום כנבדק."
+    "translationReviewedNotice": "שמירת השדות האלה גם מסמנת את התרגום כנבדק.",
+    "translationFollowsNotice": "שיניתם את המקור, ולכן התרגום יעודכן בהתאם כשתשמרו: שורות שנמחקו יוסרו, שורות שהוזזו או הפכו לכותרת או להערה ישמרו על התרגום שלהן, ושורות חדשות או ששונו יתורגמו אוטומטית. תיקונים שתעשו למטה יישמרו."
   },
   "stitchFiddle": {
     "title": "תרשימי Stitch Fiddle",
