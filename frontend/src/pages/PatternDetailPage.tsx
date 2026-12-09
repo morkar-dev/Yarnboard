@@ -24,6 +24,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { fetchPattern, resolvePhotoUrl, translatePattern, translatePatternToEnglish } from "../api/client";
 import AttributionTag from "../components/AttributionTag";
+import PatternTagBadges from "../components/PatternTagBadges";
 import CollapsibleCard from "../components/CollapsibleCard";
 import { NoteIcon } from "../components/Icons";
 import ChartRefreshButton from "../components/ChartRefreshButton";
@@ -125,6 +126,11 @@ export default function PatternDetailPage() {
         )}
       </div>
       <AttributionTag pattern={pattern} />
+      {(pattern.difficulty || pattern.craft || pattern.category) && (
+        <div className="d-flex flex-wrap gap-1 mb-3">
+          <PatternTagBadges pattern={pattern} />
+        </div>
+      )}
 
       {pattern.can_manage && <PatternVisibilityPanel pattern={pattern} onPatternChange={setPattern} />}
 

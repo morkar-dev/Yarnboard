@@ -17,9 +17,9 @@ test.beforeAll(() => {
 test.describe("a pattern shared with me", () => {
   test.use({ storageState: "e2e-dev/.auth/bob.json" });
 
-  test("appears on the Shared with Me page, and the pattern itself is visible", async ({ page }) => {
-    await page.goto("/shared-with-me");
-    await expect(page.getByRole("heading", { name: "Shared with Me" })).toBeVisible();
+  test("appears under Shared with me on the Patterns page, and the pattern itself is visible", async ({ page }) => {
+    await page.goto("/patterns?show=shared");
+    await expect(page.getByRole("heading", { name: "Patterns", level: 1 })).toBeVisible();
 
     const card = page.getByRole("link", { name: fixtures.sharedPattern.title });
     await expect(card).toBeVisible();
@@ -38,8 +38,8 @@ test.describe("nobody has shared anything with me", () => {
   test.use({ storageState: "e2e-dev/.auth/carol.json" });
 
   test("shows the empty state, not another user's shared pattern", async ({ page }) => {
-    await page.goto("/shared-with-me");
-    await expect(page.getByText("Nobody has shared a pattern with you yet.")).toBeVisible();
+    await page.goto("/patterns?show=shared");
+    await expect(page.getByText("Nothing here yet.")).toBeVisible();
     await expect(page.getByText(fixtures.sharedPattern.title)).not.toBeVisible();
   });
 });

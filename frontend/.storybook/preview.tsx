@@ -71,7 +71,7 @@ const preview: Preview = {
     // fake GET /api/profile (handlers.loggedIn / loggedOut), so auth-aware
     // components behave exactly as they do in the app.
     (Story, { parameters }) => (
-      <MemoryRouter initialEntries={[(parameters.route as string) ?? "/community"]}>
+      <MemoryRouter initialEntries={[(parameters.route as string) ?? "/patterns"]}>
         <AuthProvider>
           <div className="p-3">
             <Story />

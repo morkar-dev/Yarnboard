@@ -29,7 +29,7 @@ Endpoints that matter most for correctness:
 """
 
 from flask import Blueprint, Response, current_app, request, jsonify
-from sqlalchemy import or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -39,7 +39,7 @@ import uuid
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
+from ..models import PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..translation_sync import sync_translation
 from ..scraper import (
@@ -80,6 +80,20 @@ def _can_manage(user: User, pattern: Pattern) -> bool:
     is uploader-or-admin only, even for a user with an edit-level share --
     those are ownership decisions, not content edits."""
     return user.is_admin or pattern.uploader_id == user.id
+
+
+def _tags_from(data: dict) -> tuple[dict, str | None]:
+    """The tag fields present in a submit/edit body, each a PATTERN_TAGS
+    value or None (cleared). Returns (tags, error message)."""
+    tags = {}
+    for field, allowed in PATTERN_TAGS.items():
+        if field not in data:
+            continue
+        value = data.get(field) or None
+        if value is not None and value not in allowed:
+            return {}, f"{field} must be one of: {', '.join(allowed)}"
+        tags[field] = value
+    return tags, None
 
 
 def _can_view(user: User | None, pattern: Pattern) -> bool:
@@ -503,6 +517,9 @@ def submit_pattern():
             original_url: {type: string}
             title: {type: string}
             author: {type: string}
+            difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
+            craft: {type: string, enum: [crochet, knitting, tunisian, other]}
+            category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -543,6 +560,10 @@ def submit_pattern():
     if is_manual:
         original_url = f"{MANUAL_SOURCE_PREFIX}{uuid.uuid4()}"
 
+    tags, tag_error = _tags_from(data)
+    if tag_error:
+        return jsonify({"error": tag_error, "code": "invalid_tag"}), 400
+
     if not is_manual and Pattern.find_duplicate(original_url, user_id):
         return jsonify({
             "error": "A pattern from this URL already exists.",
@@ -561,6 +582,7 @@ def submit_pattern():
         photo_url=(data.get("photo_url") or None),
         photo_source=("scraped" if data.get("photo_url") else None),
         uploader_id=user_id,
+        **tags,
     )
     db.session.add(pattern)
     try:
@@ -638,6 +660,9 @@ def edit_pattern(pattern_id):
           properties:
             title: {type: string}
             author: {type: string}
+            difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
+            craft: {type: string, enum: [crochet, knitting, tunisian, other]}
+            category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -677,6 +702,10 @@ def edit_pattern(pattern_id):
     title = (data.get("title") or "").strip()
     if not title:
         return jsonify({"error": "title is required", "code": "title_required"}), 400
+
+    tags, tag_error = _tags_from(data)
+    if tag_error:
+        return jsonify({"error": tag_error, "code": "invalid_tag"}), 400
 
     new_instructions = data.get("instructions") or {}
     instructions_changed = new_instructions != (pattern.instructions or {})
@@ -743,6 +772,8 @@ def edit_pattern(pattern_id):
 
     pattern.title = title
     pattern.author = data.get("author") or None
+    for field, value in tags.items():
+        setattr(pattern, field, value)
     pattern.materials = data.get("materials")
     pattern.abbreviations = data.get("abbreviations")
     pattern.instructions = new_instructions
@@ -1657,20 +1688,142 @@ def community_patterns():
     """
     user_id = get_current_user_id()
 
-    query = Pattern.query.filter_by(is_public=True)
-    search = (request.args.get("q") or "").strip()
-    if search:
-        # Escape LIKE wildcards so a search for "100%" means the text.
-        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        like = f"%{escaped}%"
-        query = query.filter(or_(
-            Pattern.title.ilike(like, escape="\\"),
-            Pattern.title_he.ilike(like, escape="\\"),
-            Pattern.title_en.ilike(like, escape="\\"),
-            Pattern.author.ilike(like, escape="\\"),
-        ))
+    query = _matching(Pattern.query.filter_by(is_public=True), request.args.get("q"))
     patterns = query.order_by(Pattern.created_at.desc()).all()
     return jsonify([p.to_dict(current_user_id=user_id) for p in patterns]), 200
+
+
+def _matching(query, search: str | None):
+    """Narrow `query` to patterns whose title (in any language) or author
+    contains `search`, case-insensitively. No-op for an empty search."""
+    search = (search or "").strip()
+    if not search:
+        return query
+    # Escape LIKE wildcards so a search for "100%" means the text.
+    escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    like = f"%{escaped}%"
+    return query.filter(or_(
+        Pattern.title.ilike(like, escape="\\"),
+        Pattern.title_he.ilike(like, escape="\\"),
+        Pattern.title_en.ilike(like, escape="\\"),
+        Pattern.author.ilike(like, escape="\\"),
+    ))
+
+
+def _difficulty_rank():
+    """Easiest first; untagged patterns after every tagged one."""
+    order = PATTERN_TAGS["difficulty"]
+    return case(
+        {level: i for i, level in enumerate(order)},
+        value=Pattern.difficulty,
+        else_=len(order),
+    )
+
+
+# /library's `sort` values -> ORDER BY clauses (built per request).
+_LIBRARY_SORTS = {
+    "newest": lambda: (Pattern.created_at.desc(), Pattern.id.desc()),
+    "oldest": lambda: (Pattern.created_at.asc(), Pattern.id.asc()),
+    "title": lambda: (func.lower(Pattern.title).asc(), Pattern.id.asc()),
+    "difficulty": lambda: (_difficulty_rank().asc(), Pattern.created_at.desc()),
+}
+
+
+@patterns_bp.route("/library", methods=["GET"])
+def library_patterns():
+    """Every pattern this viewer can open, newest first: public ones, plus
+    -- when logged in -- their own uploads (public or private) and patterns
+    shared with them. This is the one list behind the Patterns page and
+    the navbar search, replacing the separate community / mine / saved /
+    shared-with-me views (those endpoints stay for older clients).
+
+    Admins get the same list as anyone else: other users' private
+    patterns they could open as admins aren't part of their library.
+
+    Each item adds two per-viewer fields to Pattern.to_dict():
+      - access: "mine" (you uploaded it), "shared" (someone shared it with
+        you) or "public" (in the community, not yours)
+      - is_saved: whether it's in your saved list (always false for guests)
+
+    `q` (optional) narrows the list like /community's search;
+    `difficulty`, `craft` and `category` (optional, one value each) keep
+    only patterns with that tag. `sort` is newest (default), oldest,
+    title (A-Z), or difficulty (easiest first, untagged last).
+    ---
+    tags: [Patterns]
+    parameters:
+      - in: query
+        name: q
+        type: string
+        required: false
+      - in: query
+        name: difficulty
+        type: string
+        required: false
+      - in: query
+        name: craft
+        type: string
+        required: false
+      - in: query
+        name: category
+        type: string
+        required: false
+      - in: query
+        name: sort
+        type: string
+        enum: [newest, oldest, title, difficulty]
+        required: false
+    responses:
+      200:
+        description: Patterns visible to this viewer, filtered and sorted
+      400:
+        description: Unknown tag value or sort
+    """
+    user_id = get_current_user_id()
+    user = User.query.get(user_id) if user_id else None
+
+    visible = Pattern.is_public.is_(True)
+    shared_ids: set[int] = set()
+    saved_ids: set[int] = set()
+    if user:
+        shared_ids = {
+            share.pattern_id for share in PatternShare.query.filter_by(user_id=user.id).all()
+        }
+        saved_ids = {p.id for p in user.saved_patterns}
+        visible = or_(visible, Pattern.uploader_id == user.id, Pattern.id.in_(shared_ids))
+
+    query = _matching(Pattern.query.filter(visible), request.args.get("q"))
+    for field, allowed in PATTERN_TAGS.items():
+        value = request.args.get(field)
+        if not value:
+            continue
+        if value not in allowed:
+            return jsonify({
+                "error": f"{field} must be one of: {', '.join(allowed)}",
+                "code": "invalid_tag",
+            }), 400
+        query = query.filter(getattr(Pattern, field) == value)
+
+    sort = request.args.get("sort") or "newest"
+    if sort not in _LIBRARY_SORTS:
+        return jsonify({
+            "error": f"sort must be one of: {', '.join(_LIBRARY_SORTS)}",
+            "code": "invalid_sort",
+        }), 400
+    patterns = query.order_by(*_LIBRARY_SORTS[sort]()).all()
+
+    def item(pattern: Pattern) -> dict:
+        data = pattern.to_dict(current_user_id=user_id)
+        if user and pattern.uploader_id == user.id:
+            data["access"] = "mine"
+        elif pattern.id in shared_ids:
+            data["access"] = "shared"
+        else:
+            data["access"] = "public"
+        data["is_saved"] = pattern.id in saved_ids
+        return data
+
+    return jsonify([item(p) for p in patterns]), 200
 
 
 @patterns_bp.route("/shared-with-me", methods=["GET"])

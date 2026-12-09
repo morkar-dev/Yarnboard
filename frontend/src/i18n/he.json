@@ -10,11 +10,9 @@
   },
   "nav": {
     "brand": "Yarnboard",
-    "community": "קהילה",
+    "home": "בית",
+    "patterns": "דוגמיות",
     "submit": "העלאת דוגמית",
-    "myUploads": "הדוגמיות שלי",
-    "mySaved": "השמורים שלי",
-    "sharedWithMe": "שותפו איתי",
     "stitchFiddle": "Stitch Fiddle",
     "notificationSettings": "הגדרות התראות",
     "greeting": "שלום, {{username}}",
@@ -90,9 +88,59 @@
       "backToLogin": "חזרה להתחברות"
     }
   },
-  "community": {
-    "title": "דוגמיות הקהילה",
+  "patterns": {
+    "title": "דוגמיות",
+    "filterLabel": "הצגה",
+    "all": "הכול",
+    "public": "קהילה",
+    "mine": "הדוגמיות שלי",
+    "shared": "שותפו איתי",
+    "saved": "שמורות",
     "empty": "עדיין לא פורסמו דוגמיות.",
+    "emptyFiltered": "אין כאן עדיין כלום.",
+    "submitOne": "העלאת דוגמית",
+    "sort": {
+      "label": "מיון לפי",
+      "newest": "החדשות ביותר",
+      "oldest": "הישנות ביותר",
+      "title": "שם (א-ת)",
+      "difficulty": "הקלות ביותר קודם"
+    },
+    "clearFilters": "ניקוי הסינון"
+  },
+  "patternTags": {
+    "label": "תגיות",
+    "hint": "לא חובה - עוזר לאחרים למצוא את הדוגמית.",
+    "notSet": "לא נבחר",
+    "any": "הכול",
+    "difficulty": {
+      "label": "רמת קושי",
+      "beginner": "מתחילים",
+      "easy": "קל",
+      "intermediate": "בינוני",
+      "advanced": "מתקדם"
+    },
+    "craft": {
+      "label": "טכניקה",
+      "crochet": "קרושה",
+      "knitting": "סריגה",
+      "tunisian": "קרושה טוניסאי",
+      "other": "טכניקה אחרת"
+    },
+    "category": {
+      "label": "סוג",
+      "clothing": "בגדים",
+      "headwear": "כובעים",
+      "accessories": "אביזרים",
+      "amigurumi": "אמיגורומי וצעצועים",
+      "blankets": "שמיכות",
+      "home": "עיצוב הבית",
+      "bags": "תיקים",
+      "baby": "תינוקות",
+      "other": "אחר"
+    }
+  },
+  "community": {
     "guestNotice": "אתם גולשים כאורחים - תוכלו לצפות בכל הדוגמיות ולסמן שלבים תוך כדי עבודה. רוצים לשמור דוגמיות או להעלות משלכם?",
     "guestNoticeUploadLink": "כך עובדת ההעלאה",
     "guestNoticeSignupLink": "הרשמה",
@@ -101,20 +149,7 @@
     "searchResults_other": "{{count}} דוגמיות תואמות ל-\"{{query}}\".",
     "clearSearch": "ניקוי החיפוש"
   },
-  "myUploads": {
-    "title": "הדוגמיות שלי",
-    "empty": "עדיין לא העליתם דוגמיות.",
-    "submitOne": "העלאת דוגמית"
-  },
-  "mySaved": {
-    "title": "הדוגמיות השמורות שלי",
-    "empty": "עדיין לא שמרתם דוגמיות. עיינו ב",
-    "communityPage": "קהילה",
-    "emptyTail": "כדי למצוא כמה."
-  },
   "sharedWithMe": {
-    "title": "שותפו איתי",
-    "empty": "עדיין אף אחד לא שיתף איתכם דוגמית.",
     "alreadySharedWarning": "מישהו כבר שיתף איתכם דוגמית מהכתובת הזו. אפשר לצפות בה במקום, או להמשיך ולשמור עותק משלכם."
   },
   "notifications": {
@@ -167,7 +202,7 @@
     "guestPromptSignup": "הירשמו",
     "guestPromptTail": "כדי להעלות דוגמית בפועל - העלאות משויכות לחשבון כדי שתוכלו לערוך אותן מאוחר יותר.",
     "alreadyHaveIntro": "כבר יש לכם את הדוגמית הזו שמורה? בדקו את דף ה",
-    "communityPage": "קהילה",
+    "communityPage": "דוגמיות",
     "alreadyHaveTail": "קודם - Yarnboard נמנע משמירת אותו קישור מקור פעמיים.",
     "fetchFailedTitle": "הקישור לא עבד",
     "whyBlocked": "האתר חוסם",
@@ -256,7 +291,9 @@
   "patternCard": {
     "save": "שמירה",
     "removeSaved": "הסרה מהשמורים",
-    "private": "פרטי"
+    "private": "פרטי",
+    "public": "ציבורי",
+    "sharedWithYou": "שותפה איתכם"
   },
   "visibility": {
     "public": "ציבורי",

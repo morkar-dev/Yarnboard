@@ -251,6 +251,30 @@ export function unsavePattern(patternId: number) {
   });
 }
 
+/** Every pattern this viewer can open -- public ones plus, when logged
+ * in, their own uploads and patterns shared with them -- each with
+ * `access` and `is_saved`, searched, filtered by tag and sorted as
+ * `options` says. See GET /api/patterns/library. */
+export function fetchLibrary(options: LibraryOptions = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(options)) {
+    const v = value?.trim();
+    if (v) params.set(key, v);
+  }
+  const search = params.toString();
+  return request<Pattern[]>(`/api/patterns/library${search ? `?${search}` : ""}`);
+}
+
+/** GET /api/patterns/library's query: a search, one value per tag (see
+ * utils/patternTags.ts), and a sort. Empty values are left out. */
+export interface LibraryOptions {
+  q?: string;
+  difficulty?: string;
+  craft?: string;
+  category?: string;
+  sort?: string;
+}
+
 /** `query` (optional) narrows to patterns whose title -- in any language
  * -- or author contains it; see GET /api/patterns/community. */
 export function fetchCommunityPatterns(query?: string) {

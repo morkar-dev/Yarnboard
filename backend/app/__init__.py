@@ -359,6 +359,25 @@ def create_app(config_overrides: dict | None = None):
             db.session.commit()
             print(f"{user.username} ({email}) is now an admin.")
 
+    @app.cli.command("add-pattern-tag-columns")
+    def add_pattern_tag_columns():
+        """`flask --app wsgi add-pattern-tag-columns` -- one-off, idempotent
+        ALTER TABLE for the pattern-tags feature (Pattern.difficulty,
+        .craft, .category; all nullable, so existing patterns are simply
+        untagged). Unlike the older add-*-columns commands this one also
+        works on local SQLite: it checks which columns are missing first
+        instead of relying on Postgres's IF NOT EXISTS, so there's no
+        need to recreate a local database to get them."""
+        with app.app_context():
+            existing = {c["name"] for c in db.inspect(db.engine).get_columns("pattern")}
+            added = []
+            for name, size in (("difficulty", 20), ("craft", 20), ("category", 30)):
+                if name not in existing:
+                    db.session.execute(db.text(f"ALTER TABLE pattern ADD COLUMN {name} VARCHAR({size})"))
+                    added.append(name)
+            db.session.commit()
+        print(f"Pattern tag columns added: {', '.join(added)}." if added else "Pattern tag columns already exist.")
+
     @app.cli.command("seed-e2e")
     def seed_e2e():
         """`flask --app wsgi seed-e2e` -- wipe and recreate the database
@@ -409,6 +428,9 @@ def create_app(config_overrides: dict | None = None):
                 instructions=instructions,
                 uploader_id=alice.id,
                 is_public=True,
+                difficulty="easy",
+                craft="knitting",
+                category="clothing",
                 title_he="תבנית לדוגמה באנגלית",
                 materials_he="מסרגות 4 מ״מ, חוט עבה",
                 abbreviations_he="k: קשירה, p: פרל",
@@ -466,6 +488,9 @@ def create_app(config_overrides: dict | None = None):
                 instructions=instructions,
                 uploader_id=bob.id,
                 is_public=True,
+                difficulty="advanced",
+                craft="crochet",
+                category="amigurumi",
             )
 
             # Dedicated to the publish/unpublish test in sharing.spec.ts --
