@@ -100,7 +100,7 @@ export default function PatternVisibilityPanel({ pattern, onPatternChange }: Pro
     setDeleting(true);
     try {
       await deletePattern(pattern.id);
-      navigate("/mine");
+      navigate("/patterns?show=mine");
     } catch (err) {
       setDeleteError(getErrorMessage(err, t("visibility.deleteFailed")));
       setDeleting(false);

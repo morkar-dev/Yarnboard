@@ -316,7 +316,7 @@ export default function SubmitPatternPage() {
           )}
 
           <p className="text-muted">
-            {t("submit.alreadyHaveIntro")} <Link to="/community">{t("submit.communityPage")}</Link>{" "}
+            {t("submit.alreadyHaveIntro")} <Link to="/patterns">{t("submit.communityPage")}</Link>{" "}
             {t("submit.alreadyHaveTail")}
           </p>
         </>

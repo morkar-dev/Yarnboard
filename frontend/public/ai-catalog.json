@@ -7,7 +7,7 @@
   "account_required": "Only for saving, uploading and tracking patterns; public pages are open to everyone.",
   "pages": [
     { "url": "https://www.yarnboard.net/", "title": "Home" },
-    { "url": "https://www.yarnboard.net/community", "title": "Community patterns" },
+    { "url": "https://www.yarnboard.net/patterns", "title": "Patterns" },
     { "url": "https://www.yarnboard.net/submit", "title": "Add a pattern" },
     { "url": "https://www.yarnboard.net/terms", "title": "Terms of use" }
   ],

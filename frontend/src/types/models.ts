@@ -29,6 +29,12 @@ export interface Pattern {
   has_source_link: boolean;
   title: string;
   author: string | null;
+  /** Browsing tags (see utils/patternTags.ts); null when not set. */
+  difficulty: string | null;
+  craft: string | null;
+  category: string | null;
+  /** The book the pattern comes from (free text), or null. */
+  book: string | null;
   source_site_name: string | null;
   source_domain: string | null;
   materials: string | null;
@@ -64,6 +70,13 @@ export interface Pattern {
    * which an edit-level share can't do even though can_edit is true for
    * them. */
   can_manage: boolean;
+  /** Only in GET /api/patterns/library's items: how this viewer has it --
+   * "mine" (they uploaded it), "shared" (someone shared it with them) or
+   * "public" (in the community, not theirs). */
+  access?: "mine" | "shared" | "public";
+  /** Only in GET /api/patterns/library's items: whether it's in this
+   * viewer's saved list (always false for guests). */
+  is_saved?: boolean;
 }
 
 /** One user a pattern has been individually shared with (see POST/GET/
@@ -167,7 +180,7 @@ export interface PatternNotification {
  * counterpart, or the backend rejects the whole request. */
 export type PatternEditPayload = Pick<
   PatternDraft,
-  "title" | "author" | "materials" | "abbreviations" | "instructions"
+  "title" | "author" | "materials" | "abbreviations" | "instructions" | "difficulty" | "craft" | "category" | "book"
 > & {
   title_he?: string;
   materials_he?: string | null;
@@ -193,6 +206,11 @@ export interface PatternDraft {
   /** Scraped photo (og:image/twitter:image), if the source page had one --
    * reviewable/clearable in PatternReviewForm before publishing. */
   photo_url: string | null;
+  /** Browsing tags the uploader picks on review (never scraped). */
+  difficulty?: string | null;
+  craft?: string | null;
+  category?: string | null;
+  book?: string | null;
 }
 
 export interface PreviewResponse {

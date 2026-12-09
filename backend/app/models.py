@@ -84,6 +84,22 @@ class User(db.Model):
         return f"<User {self.username}>"
 
 
+# The allowed values for each pattern tag (Pattern.difficulty/craft/
+# category), in display order. The frontend has its own labels for these
+# keys (patternTags.* in the i18n files); keep the two in step.
+# Longest book name Pattern.book accepts.
+BOOK_MAX_CHARS = 200
+
+PATTERN_TAGS: dict[str, tuple[str, ...]] = {
+    "difficulty": ("beginner", "easy", "intermediate", "advanced"),
+    "craft": ("crochet", "knitting", "tunisian", "other"),
+    "category": (
+        "clothing", "headwear", "accessories", "amigurumi",
+        "blankets", "home", "bags", "baby", "other",
+    ),
+}
+
+
 class Pattern(db.Model):
     """
     A single pattern, scraped (with human review) from a source webpage.
@@ -112,6 +128,15 @@ class Pattern(db.Model):
     # Attribution to the *original* creator/site, as distinct from the
     # Yarnboard user who uploaded it (see `uploader` backref below).
     author = db.Column(db.String(100), nullable=True)
+
+    # Simple tags for browsing (see PATTERN_TAGS): one value each, or
+    # None when the uploader hasn't said.
+    difficulty = db.Column(db.String(20), nullable=True)
+    craft = db.Column(db.String(20), nullable=True)
+    category = db.Column(db.String(30), nullable=True)
+    # The book a pattern comes from, as free text ("Knitting Without
+    # Tears"), or None. Works as a tag too: the Patterns page filters by it.
+    book = db.Column(db.String(BOOK_MAX_CHARS), nullable=True)
     source_site_name = db.Column(db.String(200), nullable=True)
     source_domain = db.Column(db.String(200), nullable=True)
 
@@ -359,6 +384,10 @@ class Pattern(db.Model):
                     "reviewed": self.translation_en_reviewed,
                 } if self.title_en else None,
             },
+            "difficulty": self.difficulty,
+            "craft": self.craft,
+            "category": self.category,
+            "book": self.book,
             "uploader": self.uploader.username if self.uploader else "Unknown",
             "uploader_id": self.uploader_id,
             "is_public": self.is_public,

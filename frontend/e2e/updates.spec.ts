@@ -22,7 +22,7 @@ test.beforeAll(async () => {
 });
 
 test("a guest finds a sent newsletter on the Updates page", async ({ page }) => {
-  await page.goto("/community");
+  await page.goto("/patterns");
   await page.getByRole("navigation").getByRole("link", { name: "Updates" }).click();
 
   await expect(page).toHaveURL(/\/updates$/);

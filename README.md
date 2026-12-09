@@ -377,6 +377,10 @@ frontend/backend services) -- Flask serves the built React app itself.
    see the command's docstring), and if it predates edit-level sharing and
    per-user notification settings, also run
    `DATABASE_URL=<neon-connection-string> flask --app wsgi add-sharing-and-notification-columns`.
+   For pattern tags (difficulty, craft, type, book), run
+   `DATABASE_URL=<neon-connection-string> flask --app wsgi add-pattern-tag-columns` --
+   this one also works on a local SQLite database, so there's no need to
+   recreate it. Re-run it when a new tag column is added.
 5. Grant yourself edit-any-pattern rights once:
    `DATABASE_URL=<neon-connection-string> flask --app wsgi make-admin you@example.com`.
 
