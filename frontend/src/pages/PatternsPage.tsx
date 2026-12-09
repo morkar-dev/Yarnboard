@@ -7,16 +7,21 @@
  * matching filter (see App.tsx).
  *
  * `?q=` (set by the navbar's NavSearch) searches the whole list
- * server-side; `?show=` picks a filter, applied here. Guests get no
- * filters -- everything they can see is public. */
+ * server-side, and so do the tag filters (`?difficulty=`, `?craft=`,
+ * `?category=`) and `?sort=`, which everyone gets. `?show=` picks whose
+ * patterns to list, applied here; guests don't get it -- everything they
+ * can see is public. */
 import { useEffect, useState } from "react";
-import { Alert, Col, Nav, Row, Spinner } from "react-bootstrap";
+import { Alert, Button, Col, Form, Nav, Row, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchLibrary, savePattern, unsavePattern } from "../api/client";
 import PatternCard from "../components/PatternCard";
 import { useAuth } from "../context/AuthContext";
 import type { Pattern } from "../types/models";
+import { isTagValue, PATTERN_TAGS, TAG_FIELDS, type TagField } from "../utils/patternTags";
+
+const SORTS = ["newest", "oldest", "title", "difficulty"] as const;
 
 export const FILTERS = ["all", "public", "mine", "shared", "saved"] as const;
 export type Filter = (typeof FILTERS)[number];
@@ -49,11 +54,20 @@ export default function PatternsPage() {
   const query = (searchParams.get("q") ?? "").trim();
   const show = searchParams.get("show");
   const filter: Filter = user && isFilter(show) ? show : "all";
+  const tags = Object.fromEntries(
+    TAG_FIELDS.map((field) => {
+      const value = searchParams.get(field);
+      return [field, isTagValue(field, value) ? value : ""];
+    }),
+  ) as Record<TagField, string>;
+  const sortParam = searchParams.get("sort");
+  const sort = SORTS.includes(sortParam as (typeof SORTS)[number]) ? sortParam! : "newest";
+  const hasTagFilter = TAG_FIELDS.some((field) => tags[field]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchLibrary(query)
+    fetchLibrary({ q: query, ...tags, sort: sort === "newest" ? "" : sort })
       .then((result) => {
         if (!cancelled) setPatterns(result);
       })
@@ -64,12 +78,23 @@ export default function PatternsPage() {
       cancelled = true;
     };
     // The list depends on who's logged in, not just the search.
-  }, [query, user?.id]);
+  }, [query, tags.difficulty, tags.craft, tags.category, sort, user?.id]);
+
+  /** Set (or, for an empty value, drop) one URL parameter, keeping the rest. */
+  function setParam(key: string, value: string) {
+    const params = new URLSearchParams(searchParams);
+    if (value) params.set(key, value);
+    else params.delete(key);
+    setSearchParams(params);
+  }
 
   function selectFilter(next: Filter) {
+    setParam("show", next === "all" ? "" : next);
+  }
+
+  function clearTagFilters() {
     const params = new URLSearchParams(searchParams);
-    if (next === "all") params.delete("show");
-    else params.set("show", next);
+    for (const field of TAG_FIELDS) params.delete(field);
     setSearchParams(params);
   }
 
@@ -81,7 +106,9 @@ export default function PatternsPage() {
   }
 
   const shown = patterns.filter((p) => matchesFilter(p, filter));
-  const clearSearchTo = filter === "all" ? "/patterns" : `/patterns?show=${filter}`;
+  const clearSearchParams = new URLSearchParams(searchParams);
+  clearSearchParams.delete("q");
+  const clearSearchTo = `/patterns${clearSearchParams.size ? `?${clearSearchParams}` : ""}`;
 
   return (
     <div>
@@ -115,13 +142,53 @@ export default function PatternsPage() {
           <Link to="/register">{t("community.guestNoticeSignupLink")}</Link>.
         </Alert>
       )}
+      <Row className="patterns-refine g-2 align-items-end mb-4" xs={2} md="auto">
+        {TAG_FIELDS.map((field) => (
+          <Col key={field}>
+            <Form.Group controlId={`patterns-${field}`}>
+              <Form.Label className="small text-muted mb-1">{t(`patternTags.${field}.label`)}</Form.Label>
+              <Form.Select size="sm" value={tags[field]} onChange={(e) => setParam(field, e.target.value)}>
+                <option value="">{t("patternTags.any")}</option>
+                {PATTERN_TAGS[field].map((value) => (
+                  <option key={value} value={value}>
+                    {t(`patternTags.${field}.${value}`)}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          </Col>
+        ))}
+        <Col>
+          <Form.Group controlId="patterns-sort">
+            <Form.Label className="small text-muted mb-1">{t("patterns.sort.label")}</Form.Label>
+            <Form.Select
+              size="sm"
+              value={sort}
+              onChange={(e) => setParam("sort", e.target.value === "newest" ? "" : e.target.value)}
+            >
+              {SORTS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`patterns.sort.${value}`)}
+                </option>
+              ))}
+            </Form.Select>
+          </Form.Group>
+        </Col>
+        {hasTagFilter && (
+          <Col xs={12} md="auto">
+            <Button variant="link" size="sm" className="px-0" onClick={clearTagFilters}>
+              {t("patterns.clearFilters")}
+            </Button>
+          </Col>
+        )}
+      </Row>
       {loading ? (
         <Spinner animation="border" variant="primary" />
       ) : (
         <>
           {shown.length === 0 && !query && (
             <p className="text-muted">
-              {filter === "all" && !user ? t("patterns.empty") : t("patterns.emptyFiltered")}
+              {filter === "all" && !user && !hasTagFilter ? t("patterns.empty") : t("patterns.emptyFiltered")}
               {filter === "mine" && (
                 <>
                   {" "}

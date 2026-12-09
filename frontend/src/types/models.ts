@@ -29,6 +29,10 @@ export interface Pattern {
   has_source_link: boolean;
   title: string;
   author: string | null;
+  /** Browsing tags (see utils/patternTags.ts); null when not set. */
+  difficulty: string | null;
+  craft: string | null;
+  category: string | null;
   source_site_name: string | null;
   source_domain: string | null;
   materials: string | null;
@@ -174,7 +178,7 @@ export interface PatternNotification {
  * counterpart, or the backend rejects the whole request. */
 export type PatternEditPayload = Pick<
   PatternDraft,
-  "title" | "author" | "materials" | "abbreviations" | "instructions"
+  "title" | "author" | "materials" | "abbreviations" | "instructions" | "difficulty" | "craft" | "category"
 > & {
   title_he?: string;
   materials_he?: string | null;
@@ -200,6 +204,10 @@ export interface PatternDraft {
   /** Scraped photo (og:image/twitter:image), if the source page had one --
    * reviewable/clearable in PatternReviewForm before publishing. */
   photo_url: string | null;
+  /** Browsing tags the uploader picks on review (never scraped). */
+  difficulty?: string | null;
+  craft?: string | null;
+  category?: string | null;
 }
 
 export interface PreviewResponse {

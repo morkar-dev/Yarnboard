@@ -29,7 +29,7 @@ Endpoints that matter most for correctness:
 """
 
 from flask import Blueprint, Response, current_app, request, jsonify
-from sqlalchemy import or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -39,7 +39,7 @@ import uuid
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
+from ..models import PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..scraper import (
     MANUAL_SOURCE_PREFIX,
@@ -79,6 +79,20 @@ def _can_manage(user: User, pattern: Pattern) -> bool:
     is uploader-or-admin only, even for a user with an edit-level share --
     those are ownership decisions, not content edits."""
     return user.is_admin or pattern.uploader_id == user.id
+
+
+def _tags_from(data: dict) -> tuple[dict, str | None]:
+    """The tag fields present in a submit/edit body, each a PATTERN_TAGS
+    value or None (cleared). Returns (tags, error message)."""
+    tags = {}
+    for field, allowed in PATTERN_TAGS.items():
+        if field not in data:
+            continue
+        value = data.get(field) or None
+        if value is not None and value not in allowed:
+            return {}, f"{field} must be one of: {', '.join(allowed)}"
+        tags[field] = value
+    return tags, None
 
 
 def _can_view(user: User | None, pattern: Pattern) -> bool:
@@ -492,6 +506,9 @@ def submit_pattern():
             original_url: {type: string}
             title: {type: string}
             author: {type: string}
+            difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
+            craft: {type: string, enum: [crochet, knitting, tunisian, other]}
+            category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -532,6 +549,10 @@ def submit_pattern():
     if is_manual:
         original_url = f"{MANUAL_SOURCE_PREFIX}{uuid.uuid4()}"
 
+    tags, tag_error = _tags_from(data)
+    if tag_error:
+        return jsonify({"error": tag_error, "code": "invalid_tag"}), 400
+
     if not is_manual and Pattern.find_duplicate(original_url, user_id):
         return jsonify({
             "error": "A pattern from this URL already exists.",
@@ -550,6 +571,7 @@ def submit_pattern():
         photo_url=(data.get("photo_url") or None),
         photo_source=("scraped" if data.get("photo_url") else None),
         uploader_id=user_id,
+        **tags,
     )
     db.session.add(pattern)
     try:
@@ -616,6 +638,9 @@ def edit_pattern(pattern_id):
           properties:
             title: {type: string}
             author: {type: string}
+            difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
+            craft: {type: string, enum: [crochet, knitting, tunisian, other]}
+            category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -656,6 +681,10 @@ def edit_pattern(pattern_id):
     if not title:
         return jsonify({"error": "title is required", "code": "title_required"}), 400
 
+    tags, tag_error = _tags_from(data)
+    if tag_error:
+        return jsonify({"error": tag_error, "code": "invalid_tag"}), 400
+
     new_instructions = data.get("instructions") or {}
     instructions_changed = new_instructions != (pattern.instructions or {})
 
@@ -675,6 +704,8 @@ def edit_pattern(pattern_id):
 
     pattern.title = title
     pattern.author = data.get("author") or None
+    for field, value in tags.items():
+        setattr(pattern, field, value)
     pattern.materials = data.get("materials")
     pattern.abbreviations = data.get("abbreviations")
     pattern.instructions = new_instructions
@@ -1617,6 +1648,25 @@ def _matching(query, search: str | None):
     ))
 
 
+def _difficulty_rank():
+    """Easiest first; untagged patterns after every tagged one."""
+    order = PATTERN_TAGS["difficulty"]
+    return case(
+        {level: i for i, level in enumerate(order)},
+        value=Pattern.difficulty,
+        else_=len(order),
+    )
+
+
+# /library's `sort` values -> ORDER BY clauses (built per request).
+_LIBRARY_SORTS = {
+    "newest": lambda: (Pattern.created_at.desc(), Pattern.id.desc()),
+    "oldest": lambda: (Pattern.created_at.asc(), Pattern.id.asc()),
+    "title": lambda: (func.lower(Pattern.title).asc(), Pattern.id.asc()),
+    "difficulty": lambda: (_difficulty_rank().asc(), Pattern.created_at.desc()),
+}
+
+
 @patterns_bp.route("/library", methods=["GET"])
 def library_patterns():
     """Every pattern this viewer can open, newest first: public ones, plus
@@ -1633,7 +1683,10 @@ def library_patterns():
         you) or "public" (in the community, not yours)
       - is_saved: whether it's in your saved list (always false for guests)
 
-    `q` (optional) narrows the list like /community's search.
+    `q` (optional) narrows the list like /community's search;
+    `difficulty`, `craft` and `category` (optional, one value each) keep
+    only patterns with that tag. `sort` is newest (default), oldest,
+    title (A-Z), or difficulty (easiest first, untagged last).
     ---
     tags: [Patterns]
     parameters:
@@ -1641,9 +1694,28 @@ def library_patterns():
         name: q
         type: string
         required: false
+      - in: query
+        name: difficulty
+        type: string
+        required: false
+      - in: query
+        name: craft
+        type: string
+        required: false
+      - in: query
+        name: category
+        type: string
+        required: false
+      - in: query
+        name: sort
+        type: string
+        enum: [newest, oldest, title, difficulty]
+        required: false
     responses:
       200:
-        description: Patterns visible to this viewer (optionally matching q), newest first
+        description: Patterns visible to this viewer, filtered and sorted
+      400:
+        description: Unknown tag value or sort
     """
     user_id = get_current_user_id()
     user = User.query.get(user_id) if user_id else None
@@ -1659,7 +1731,24 @@ def library_patterns():
         visible = or_(visible, Pattern.uploader_id == user.id, Pattern.id.in_(shared_ids))
 
     query = _matching(Pattern.query.filter(visible), request.args.get("q"))
-    patterns = query.order_by(Pattern.created_at.desc()).all()
+    for field, allowed in PATTERN_TAGS.items():
+        value = request.args.get(field)
+        if not value:
+            continue
+        if value not in allowed:
+            return jsonify({
+                "error": f"{field} must be one of: {', '.join(allowed)}",
+                "code": "invalid_tag",
+            }), 400
+        query = query.filter(getattr(Pattern, field) == value)
+
+    sort = request.args.get("sort") or "newest"
+    if sort not in _LIBRARY_SORTS:
+        return jsonify({
+            "error": f"sort must be one of: {', '.join(_LIBRARY_SORTS)}",
+            "code": "invalid_sort",
+        }), 400
+    patterns = query.order_by(*_LIBRARY_SORTS[sort]()).all()
 
     def item(pattern: Pattern) -> dict:
         data = pattern.to_dict(current_user_id=user_id)

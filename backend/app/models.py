@@ -84,6 +84,19 @@ class User(db.Model):
         return f"<User {self.username}>"
 
 
+# The allowed values for each pattern tag (Pattern.difficulty/craft/
+# category), in display order. The frontend has its own labels for these
+# keys (patternTags.* in the i18n files); keep the two in step.
+PATTERN_TAGS: dict[str, tuple[str, ...]] = {
+    "difficulty": ("beginner", "easy", "intermediate", "advanced"),
+    "craft": ("crochet", "knitting", "tunisian", "other"),
+    "category": (
+        "clothing", "headwear", "accessories", "amigurumi",
+        "blankets", "home", "bags", "baby", "other",
+    ),
+}
+
+
 class Pattern(db.Model):
     """
     A single pattern, scraped (with human review) from a source webpage.
@@ -112,6 +125,12 @@ class Pattern(db.Model):
     # Attribution to the *original* creator/site, as distinct from the
     # Yarnboard user who uploaded it (see `uploader` backref below).
     author = db.Column(db.String(100), nullable=True)
+
+    # Simple tags for browsing (see PATTERN_TAGS): one value each, or
+    # None when the uploader hasn't said.
+    difficulty = db.Column(db.String(20), nullable=True)
+    craft = db.Column(db.String(20), nullable=True)
+    category = db.Column(db.String(30), nullable=True)
     source_site_name = db.Column(db.String(200), nullable=True)
     source_domain = db.Column(db.String(200), nullable=True)
 
@@ -359,6 +378,9 @@ class Pattern(db.Model):
                     "reviewed": self.translation_en_reviewed,
                 } if self.title_en else None,
             },
+            "difficulty": self.difficulty,
+            "craft": self.craft,
+            "category": self.category,
             "uploader": self.uploader.username if self.uploader else "Unknown",
             "uploader_id": self.uploader_id,
             "is_public": self.is_public,

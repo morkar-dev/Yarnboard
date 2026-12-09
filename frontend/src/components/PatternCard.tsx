@@ -12,6 +12,7 @@ import { resolvePhotoUrl } from "../api/client";
 import type { Pattern } from "../types/models";
 import { translationForUiLanguage } from "../utils/patternTranslation";
 import AttributionTag from "./AttributionTag";
+import PatternTagBadges from "./PatternTagBadges";
 
 interface Props {
   pattern: Pattern;
@@ -53,6 +54,7 @@ export default function PatternCard({ pattern, onToggleSave, isSaved }: Props) {
             {pattern.is_public ? t("patternCard.public") : t("patternCard.private")}
           </Badge>
           {pattern.access === "shared" && <Badge bg="info">{t("patternCard.sharedWithYou")}</Badge>}
+          <PatternTagBadges pattern={pattern} />
         </div>
         <AttributionTag pattern={pattern} />
         {onToggleSave && (

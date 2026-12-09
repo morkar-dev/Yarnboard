@@ -78,3 +78,68 @@ def test_admin_library_leaves_out_other_users_private_patterns(client, app):
     _login(client, admin)
 
     assert _titles(client.get("/api/patterns/library")) == ["Alice Public Hat"]
+
+
+def _tagged(client, url, title, **tags):
+    resp = client.post(
+        "/api/patterns/submit",
+        json={"original_url": url, "title": title, "instructions": {"Part 1": ["Row 1."]}, **tags},
+    )
+    assert resp.status_code == 201, resp.get_json()
+    return resp.get_json()["pattern"]
+
+
+def test_tags_are_saved_on_submit_and_returned(client):
+    _login(client, _register(client, "tagger"))
+    pattern = _tagged(
+        client, "https://example.com/t1", "Bunny",
+        difficulty="easy", craft="crochet", category="amigurumi",
+    )
+    assert (pattern["difficulty"], pattern["craft"], pattern["category"]) == ("easy", "crochet", "amigurumi")
+
+
+def test_unknown_tag_value_is_rejected(client):
+    _login(client, _register(client, "tagger"))
+    resp = client.post(
+        "/api/patterns/submit",
+        json={"original_url": "https://example.com/t2", "title": "X", "craft": "weaving"},
+    )
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_tag"
+
+
+def test_editing_sets_and_clears_tags_and_leaves_missing_ones_alone(client):
+    _login(client, _register(client, "tagger"))
+    pattern = _tagged(client, "https://example.com/t3", "Hat", difficulty="easy", craft="knitting")
+    body = {"title": "Hat", "instructions": {"Part 1": ["Row 1."]}}
+
+    resp = client.patch(f"/api/patterns/{pattern['id']}", json={**body, "category": "headwear", "difficulty": None})
+    assert resp.status_code == 200, resp.get_json()
+    data = client.get(f"/api/patterns/{pattern['id']}").get_json()
+    assert (data["difficulty"], data["craft"], data["category"]) == (None, "knitting", "headwear")
+
+
+def test_library_filters_by_tags(client):
+    _login(client, _register(client, "tagger"))
+    _tagged(client, "https://example.com/f1", "Crochet Hat", craft="crochet", category="headwear", difficulty="easy")
+    _tagged(client, "https://example.com/f2", "Knit Hat", craft="knitting", category="headwear", difficulty="advanced")
+    _tagged(client, "https://example.com/f3", "Crochet Bear", craft="crochet", category="amigurumi")
+
+    assert sorted(_titles(client.get("/api/patterns/library?craft=crochet"))) == ["Crochet Bear", "Crochet Hat"]
+    assert _titles(client.get("/api/patterns/library?craft=crochet&category=headwear")) == ["Crochet Hat"]
+    assert _titles(client.get("/api/patterns/library?difficulty=advanced&q=hat")) == ["Knit Hat"]
+    assert client.get("/api/patterns/library?craft=weaving").status_code == 400
+
+
+def test_library_sorts(client):
+    _login(client, _register(client, "tagger"))
+    _tagged(client, "https://example.com/s1", "banana", difficulty="advanced")
+    _tagged(client, "https://example.com/s2", "Apple")
+    _tagged(client, "https://example.com/s3", "cherry", difficulty="beginner")
+
+    assert _titles(client.get("/api/patterns/library")) == ["cherry", "Apple", "banana"]
+    assert _titles(client.get("/api/patterns/library?sort=oldest")) == ["banana", "Apple", "cherry"]
+    assert _titles(client.get("/api/patterns/library?sort=title")) == ["Apple", "banana", "cherry"]
+    # Easiest first, untagged last.
+    assert _titles(client.get("/api/patterns/library?sort=difficulty")) == ["cherry", "banana", "Apple"]
+    assert client.get("/api/patterns/library?sort=random").status_code == 400

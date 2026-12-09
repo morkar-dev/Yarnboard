@@ -98,7 +98,47 @@
     "saved": "Saved",
     "empty": "No patterns have been published yet.",
     "emptyFiltered": "Nothing here yet.",
-    "submitOne": "Submit a pattern"
+    "submitOne": "Submit a pattern",
+    "sort": {
+      "label": "Sort by",
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "title": "Title (A-Z)",
+      "difficulty": "Easiest first"
+    },
+    "clearFilters": "Clear filters"
+  },
+  "patternTags": {
+    "label": "Tags",
+    "hint": "Optional - helps people find this pattern.",
+    "notSet": "Not set",
+    "any": "Any",
+    "difficulty": {
+      "label": "Difficulty",
+      "beginner": "Beginner",
+      "easy": "Easy",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "craft": {
+      "label": "Craft",
+      "crochet": "Crochet",
+      "knitting": "Knitting",
+      "tunisian": "Tunisian crochet",
+      "other": "Other craft"
+    },
+    "category": {
+      "label": "Type",
+      "clothing": "Clothing",
+      "headwear": "Headwear",
+      "accessories": "Accessories",
+      "amigurumi": "Amigurumi & toys",
+      "blankets": "Blankets",
+      "home": "Home decor",
+      "bags": "Bags",
+      "baby": "Baby",
+      "other": "Other"
+    }
   },
   "community": {
     "guestNotice": "Browsing as a guest - you can view every pattern and check off steps as you go. Want to save patterns or upload your own?",
