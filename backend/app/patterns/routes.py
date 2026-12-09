@@ -41,6 +41,7 @@ from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
 from ..models import Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
+from ..translation_sync import sync_translation
 from ..scraper import (
     MANUAL_SOURCE_PREFIX,
     ScraperError,
@@ -95,6 +96,16 @@ def _can_view(user: User | None, pattern: Pattern) -> bool:
     if user.is_admin or pattern.uploader_id == user.id:
         return True
     return PatternShare.query.filter_by(pattern_id=pattern.id, user_id=user.id).first() is not None
+
+
+def _synced(result) -> dict:
+    """A translation_sync.SyncResult as the fields edit_pattern stores."""
+    return {
+        "title": result.title,
+        "materials": result.materials,
+        "abbreviations": result.abbreviations,
+        "instructions": result.instructions,
+    }
 
 
 def _validate_translated_instructions(instructions: dict, translated: dict, lang: str) -> str | None:
@@ -600,6 +611,17 @@ def edit_pattern(pattern_id):
     review) but deliberately does NOT bump instructions_version or notify
     anyone -- that mechanism is about the pattern's own primary content
     changing shape, not a translation correction.
+
+    Translations follow the original: when title/materials/abbreviations/
+    instructions change, every existing translation is reshaped to match
+    (translation_sync.sync_translation) -- deleted lines and parts drop
+    out, moved and renamed ones keep their translation, a line whose row
+    type changed (step/heading/note) gets the new marker, and only new or
+    changed lines are sent to the AI. That happens whether or not the
+    request sends the translation; one that is sent may be shaped like the
+    original before this edit (what the edit page loaded), and its
+    corrections win over re-translating. Machine-translated lines mark the
+    translation not reviewed.
     ---
     tags: [Patterns]
     parameters:
@@ -659,11 +681,53 @@ def edit_pattern(pattern_id):
     new_instructions = data.get("instructions") or {}
     instructions_changed = new_instructions != (pattern.instructions or {})
 
-    translated_instructions: dict[str, dict] = {}
+    old_content = {
+        "title": pattern.title,
+        "materials": pattern.materials,
+        "abbreviations": pattern.abbreviations,
+        "instructions": pattern.instructions or {},
+    }
+    new_content = {
+        "title": title,
+        "materials": data.get("materials"),
+        "abbreviations": data.get("abbreviations"),
+        "instructions": new_instructions,
+    }
+    original_changed = old_content != new_content
+
+    # Per language: the translation to store, and whether it counts as
+    # reviewed. A translation follows the original's edits (see
+    # translation_sync) whether or not this request sends it.
+    translation_updates: dict[str, tuple[dict, bool]] = {}
     for lang in ("he", "en"):
         key = f"instructions_{lang}"
+        stored = None
+        if getattr(pattern, f"title_{lang}") is not None:
+            stored = {
+                "title": getattr(pattern, f"title_{lang}"),
+                "materials": getattr(pattern, f"materials_{lang}"),
+                "abbreviations": getattr(pattern, f"abbreviations_{lang}"),
+                "instructions": getattr(pattern, f"instructions_{lang}") or {},
+            }
+        reviewed_attr = "translation_reviewed" if lang == "he" else "translation_en_reviewed"
+
         if key in data:
             translated = data.get(key) or {}
+            sent = {
+                "title": (data.get(f"title_{lang}") or "").strip() or None,
+                "materials": data.get(f"materials_{lang}"),
+                "abbreviations": data.get(f"abbreviations_{lang}"),
+                "instructions": translated,
+            }
+            # The edit page sends the translation as it was loaded -- shaped
+            # like the original *before* this edit -- with any corrections.
+            fits_old = stored is not None and (
+                _validate_translated_instructions(old_content["instructions"], translated, lang) is None
+            )
+            if original_changed and fits_old:
+                result = sync_translation(lang, old_content, new_content, stored, edited=sent)
+                translation_updates[lang] = (_synced(result), not result.machine_lines)
+                continue
             validation_error = _validate_translated_instructions(new_instructions, translated, lang)
             if validation_error:
                 # Raw message, not a fixed key -- see the scraper_error
@@ -671,7 +735,11 @@ def edit_pattern(pattern_id):
                 # specific part/step count that's wrong, generated
                 # per-request).
                 return jsonify({"error": validation_error, "code": "invalid_translation"}), 400
-            translated_instructions[lang] = translated
+            translation_updates[lang] = (sent, True)
+        elif stored is not None and original_changed:
+            result = sync_translation(lang, old_content, new_content, stored)
+            reviewed = getattr(pattern, reviewed_attr) and not result.machine_lines
+            translation_updates[lang] = (_synced(result), reviewed)
 
     pattern.title = title
     pattern.author = data.get("author") or None
@@ -689,19 +757,13 @@ def edit_pattern(pattern_id):
     if instructions_changed:
         pattern.instructions_version += 1
 
-    if "he" in translated_instructions:
-        pattern.title_he = (data.get("title_he") or "").strip() or None
-        pattern.materials_he = data.get("materials_he")
-        pattern.abbreviations_he = data.get("abbreviations_he")
-        pattern.instructions_he = translated_instructions["he"]
-        pattern.translation_reviewed = True
-
-    if "en" in translated_instructions:
-        pattern.title_en = (data.get("title_en") or "").strip() or None
-        pattern.materials_en = data.get("materials_en")
-        pattern.abbreviations_en = data.get("abbreviations_en")
-        pattern.instructions_en = translated_instructions["en"]
-        pattern.translation_en_reviewed = True
+    for lang, (content, reviewed) in translation_updates.items():
+        setattr(pattern, f"title_{lang}", content["title"])
+        setattr(pattern, f"materials_{lang}", content["materials"])
+        setattr(pattern, f"abbreviations_{lang}", content["abbreviations"])
+        setattr(pattern, f"instructions_{lang}", content["instructions"])
+        flag_modified(pattern, f"instructions_{lang}")
+        setattr(pattern, "translation_reviewed" if lang == "he" else "translation_en_reviewed", reviewed)
 
     db.session.commit()
 
