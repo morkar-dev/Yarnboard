@@ -8,14 +8,15 @@
  *
  * `?q=` (set by the navbar's NavSearch) searches the whole list
  * server-side, and so do the tag filters (`?difficulty=`, `?craft=`,
- * `?category=`) and `?sort=`, which everyone gets. `?show=` picks whose
+ * `?category=`), the book filter (`?book=`, offered once any pattern in
+ * the list names a book) and `?sort=`, which everyone gets. `?show=` picks whose
  * patterns to list, applied here; guests don't get it -- everything they
  * can see is public. */
 import { useEffect, useState } from "react";
 import { Alert, Button, Col, Form, Nav, Row, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
-import { fetchLibrary, savePattern, unsavePattern } from "../api/client";
+import { fetchLibrary, fetchLibraryBooks, savePattern, unsavePattern } from "../api/client";
 import PatternCard from "../components/PatternCard";
 import { useAuth } from "../context/AuthContext";
 import type { Pattern } from "../types/models";
@@ -62,12 +63,30 @@ export default function PatternsPage() {
   ) as Record<TagField, string>;
   const sortParam = searchParams.get("sort");
   const sort = SORTS.includes(sortParam as (typeof SORTS)[number]) ? sortParam! : "newest";
-  const hasTagFilter = TAG_FIELDS.some((field) => tags[field]);
+  const book = (searchParams.get("book") ?? "").trim();
+  const hasTagFilter = TAG_FIELDS.some((field) => tags[field]) || Boolean(book);
+  const [books, setBooks] = useState<string[]>([]);
+  // A ?book= link (from a pattern's book badge) may differ from the list in
+  // case or spacing -- the backend ignores both -- so select the matching
+  // entry, or show the name as given if it isn't in the list.
+  const listedBook = books.find((b) => b.toLowerCase() === book.toLowerCase());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchLibraryBooks()
+      .then((result) => {
+        if (!cancelled) setBooks(result);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchLibrary({ q: query, ...tags, sort: sort === "newest" ? "" : sort })
+    fetchLibrary({ q: query, ...tags, book, sort: sort === "newest" ? "" : sort })
       .then((result) => {
         if (!cancelled) setPatterns(result);
       })
@@ -78,7 +97,7 @@ export default function PatternsPage() {
       cancelled = true;
     };
     // The list depends on who's logged in, not just the search.
-  }, [query, tags.difficulty, tags.craft, tags.category, sort, user?.id]);
+  }, [query, tags.difficulty, tags.craft, tags.category, book, sort, user?.id]);
 
   /** Set (or, for an empty value, drop) one URL parameter, keeping the rest. */
   function setParam(key: string, value: string) {
@@ -95,6 +114,7 @@ export default function PatternsPage() {
   function clearTagFilters() {
     const params = new URLSearchParams(searchParams);
     for (const field of TAG_FIELDS) params.delete(field);
+    params.delete("book");
     setSearchParams(params);
   }
 
@@ -158,6 +178,27 @@ export default function PatternsPage() {
             </Form.Group>
           </Col>
         ))}
+        {(books.length > 0 || book) && (
+          <Col>
+            <Form.Group controlId="patterns-book">
+              <Form.Label className="small text-muted mb-1">{t("patternTags.book.label")}</Form.Label>
+              <Form.Select
+                size="sm"
+                className="patterns-book-select"
+                value={listedBook ?? book}
+                onChange={(e) => setParam("book", e.target.value)}
+              >
+                <option value="">{t("patternTags.any")}</option>
+                {book && !listedBook && <option value={book}>{book}</option>}
+                {books.map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+          </Col>
+        )}
         <Col>
           <Form.Group controlId="patterns-sort">
             <Form.Label className="small text-muted mb-1">{t("patterns.sort.label")}</Form.Label>

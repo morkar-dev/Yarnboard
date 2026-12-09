@@ -33,6 +33,8 @@ export interface Pattern {
   difficulty: string | null;
   craft: string | null;
   category: string | null;
+  /** The book the pattern comes from (free text), or null. */
+  book: string | null;
   source_site_name: string | null;
   source_domain: string | null;
   materials: string | null;
@@ -178,7 +180,7 @@ export interface PatternNotification {
  * counterpart, or the backend rejects the whole request. */
 export type PatternEditPayload = Pick<
   PatternDraft,
-  "title" | "author" | "materials" | "abbreviations" | "instructions" | "difficulty" | "craft" | "category"
+  "title" | "author" | "materials" | "abbreviations" | "instructions" | "difficulty" | "craft" | "category" | "book"
 > & {
   title_he?: string;
   materials_he?: string | null;
@@ -208,6 +210,7 @@ export interface PatternDraft {
   difficulty?: string | null;
   craft?: string | null;
   category?: string | null;
+  book?: string | null;
 }
 
 export interface PreviewResponse {

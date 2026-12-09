@@ -14,9 +14,10 @@
  * per-field, via the browser's native bidi algorithm, not the
  * surrounding page's direction.
  */
+import { useEffect, useState } from "react";
 import { Button, Card, Col, Form, InputGroup, Row } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-import { resolvePhotoUrl } from "../api/client";
+import { fetchLibraryBooks, resolvePhotoUrl } from "../api/client";
 import type { PatternDraft } from "../types/models";
 import { PATTERN_TAGS, TAG_FIELDS } from "../utils/patternTags";
 import StepListEditor from "./StepListEditor";
@@ -28,6 +29,20 @@ interface Props {
 
 export default function PatternReviewForm({ draft, onChange }: Props) {
   const { t } = useTranslation();
+  // Books already used in the visitor's library, offered as suggestions so
+  // the same book is spelled the same way (and filters as one book).
+  const [knownBooks, setKnownBooks] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetchLibraryBooks()
+      .then((books) => {
+        if (!cancelled) setKnownBooks(books);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function updateField<K extends keyof PatternDraft>(field: K, value: PatternDraft[K]) {
     onChange({ ...draft, [field]: value });
@@ -142,6 +157,25 @@ export default function PatternReviewForm({ draft, onChange }: Props) {
               </Form.Group>
             </Col>
           ))}
+          <Col xs={12} sm={12}>
+            <Form.Group controlId="review-book">
+              <Form.Label className="small mb-1">{t("patternTags.book.label")}</Form.Label>
+              <Form.Control
+                size="sm"
+                dir="auto"
+                maxLength={200}
+                list="review-book-options"
+                value={draft.book ?? ""}
+                placeholder={t("patternTags.book.placeholder")}
+                onChange={(e) => updateField("book", e.target.value || null)}
+              />
+              <datalist id="review-book-options">
+                {knownBooks.map((book) => (
+                  <option key={book} value={book} />
+                ))}
+              </datalist>
+            </Form.Group>
+          </Col>
         </Row>
       </div>
 

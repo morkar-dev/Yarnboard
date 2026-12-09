@@ -25,6 +25,7 @@ export const pattern: Pattern = {
   difficulty: "intermediate",
   craft: "knitting",
   category: "clothing",
+  book: null,
   source_site_name: "Example Knits",
   source_domain: "example.com",
   materials: "- Yarn: [Worsted wool](https://example.com/yarn), 5 skeins\n- 5mm circular needles\n- Stitch markers",

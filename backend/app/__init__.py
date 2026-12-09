@@ -363,15 +363,16 @@ def create_app(config_overrides: dict | None = None):
     def add_pattern_tag_columns():
         """`flask --app wsgi add-pattern-tag-columns` -- one-off, idempotent
         ALTER TABLE for the pattern-tags feature (Pattern.difficulty,
-        .craft, .category; all nullable, so existing patterns are simply
-        untagged). Unlike the older add-*-columns commands this one also
+        .craft, .category and .book; all nullable, so existing patterns are
+        simply untagged). Re-run it after a new tag column is added: it
+        adds only the ones that are missing. Unlike the older add-*-columns commands this one also
         works on local SQLite: it checks which columns are missing first
         instead of relying on Postgres's IF NOT EXISTS, so there's no
         need to recreate a local database to get them."""
         with app.app_context():
             existing = {c["name"] for c in db.inspect(db.engine).get_columns("pattern")}
             added = []
-            for name, size in (("difficulty", 20), ("craft", 20), ("category", 30)):
+            for name, size in (("difficulty", 20), ("craft", 20), ("category", 30), ("book", 200)):
                 if name not in existing:
                     db.session.execute(db.text(f"ALTER TABLE pattern ADD COLUMN {name} VARCHAR({size})"))
                     added.append(name)

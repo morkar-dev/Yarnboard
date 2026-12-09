@@ -54,6 +54,7 @@ function patternToDraft(pattern: Pattern): PatternDraft {
     difficulty: pattern.difficulty,
     craft: pattern.craft,
     category: pattern.category,
+    book: pattern.book,
     materials: pattern.materials ?? "",
     abbreviations: pattern.abbreviations ?? "",
     instructions,

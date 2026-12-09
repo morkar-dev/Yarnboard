@@ -27,6 +27,17 @@ export const Private: Story = {
   },
 };
 
+/** A pattern from a book: the book badge links to every pattern from it. */
+export const FromABook: Story = {
+  args: { pattern: { ...fixtures.publicPattern, book: "Knitting Without Tears" } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole("link", { name: /Knitting Without Tears/ })).toHaveAttribute(
+      "href",
+      "/patterns?book=Knitting+Without+Tears",
+    );
+  },
+};
+
 export const LongTitle: Story = {
   args: {
     pattern: {

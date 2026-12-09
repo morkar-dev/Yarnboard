@@ -143,3 +143,69 @@ def test_library_sorts(client):
     # Easiest first, untagged last.
     assert _titles(client.get("/api/patterns/library?sort=difficulty")) == ["cherry", "banana", "Apple"]
     assert client.get("/api/patterns/library?sort=random").status_code == 400
+
+
+def test_book_is_saved_tidied_and_cleared(client):
+    _login(client, _register(client, "reader"))
+    # A pattern typed from a book has no source link.
+    resp = client.post("/api/patterns/submit", json={
+        "original_url": "", "title": "Pebble Cardigan",
+        "instructions": {"Part 1": ["Row 1."]}, "book": "  Knitting   Without Tears ",
+    })
+    assert resp.status_code == 201, resp.get_json()
+    pattern = resp.get_json()["pattern"]
+    assert pattern["book"] == "Knitting Without Tears"
+
+    body = {"title": "Pebble Cardigan", "instructions": {"Part 1": ["Row 1."]}}
+    # Leaving `book` out keeps it; blank clears it.
+    client.patch(f"/api/patterns/{pattern['id']}", json=body)
+    assert client.get(f"/api/patterns/{pattern['id']}").get_json()["book"] == "Knitting Without Tears"
+    client.patch(f"/api/patterns/{pattern['id']}", json={**body, "book": "  "})
+    assert client.get(f"/api/patterns/{pattern['id']}").get_json()["book"] is None
+
+
+def test_too_long_book_name_is_rejected(client):
+    _login(client, _register(client, "reader"))
+    resp = client.post("/api/patterns/submit", json={
+        "original_url": "https://example.com/long", "title": "X", "book": "B" * 201,
+    })
+    assert resp.status_code == 400
+    assert resp.get_json()["code"] == "invalid_tag"
+
+
+def test_library_filters_and_searches_by_book(client):
+    _login(client, _register(client, "reader"))
+    _tagged(client, "https://example.com/k1", "Hat", book="Knitting Without Tears")
+    _tagged(client, "https://example.com/k2", "Mittens", book="knitting without tears", craft="knitting")
+    _tagged(client, "https://example.com/k3", "Bear", book="Amigurumi World")
+    _tagged(client, "https://example.com/k4", "Scarf")
+
+    # Exact book, ignoring case and spacing, and combinable with tags.
+    assert sorted(_titles(client.get("/api/patterns/library?book=Knitting%20%20without%20tears"))) == ["Hat", "Mittens"]
+    assert _titles(client.get("/api/patterns/library?book=Knitting%20Without%20Tears&craft=knitting")) == ["Mittens"]
+    assert _titles(client.get("/api/patterns/library?book=Knitting")) == []
+    # The search box finds a pattern by part of its book's name.
+    assert _titles(client.get("/api/patterns/library?q=amigurumi%20w")) == ["Bear"]
+
+
+def test_library_books_lists_each_visible_book_once(client):
+    alice = _register(client, "alice")
+    _register(client, "bob")
+    _login(client, alice)
+    public = _tagged(client, "https://example.com/b1", "Hat", book="Knitting Without Tears")
+    _publish(client, public["id"])
+    _tagged(client, "https://example.com/b2", "Mittens", book="knitting without tears")
+    _tagged(client, "https://example.com/b3", "Bear", book="Amigurumi World")
+    _tagged(client, "https://example.com/b4", "Socks", book="Alice's Secret Notebook")
+    _tagged(client, "https://example.com/b5", "Scarf")
+
+    # Case-only differences are one book, named as first entered; A-Z.
+    assert client.get("/api/patterns/library/books").get_json() == [
+        "Alice's Secret Notebook", "Amigurumi World", "Knitting Without Tears",
+    ]
+    # Other people only see books of patterns they can open.
+    client.post("/api/logout")
+    _login(client, _register(client, "carol"))
+    assert client.get("/api/patterns/library/books").get_json() == ["Knitting Without Tears"]
+    client.post("/api/logout")
+    assert client.get("/api/patterns/library/books").get_json() == ["Knitting Without Tears"]
