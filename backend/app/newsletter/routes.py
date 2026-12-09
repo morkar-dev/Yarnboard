@@ -11,15 +11,19 @@ once it has gone out, shown to everyone on the public Updates page
 (GET /api/updates, the frontend's /updates).
 """
 
+import hmac
+import os
 from datetime import datetime, timezone
 
 import requests
 from flask import Blueprint, current_app, jsonify, request
 from itsdangerous import BadSignature, URLSafeSerializer
 
+from .. import translation
 from ..email import newsletter_html, send_newsletter_batch
 from ..extensions import db, limiter
 from ..models import NewsletterIssue, User
+from .weekly import draft_weekly_update
 from ..utils import get_current_user_id
 
 newsletter_bp = Blueprint("newsletter", __name__, url_prefix="/api")
@@ -202,9 +206,19 @@ def send_newsletter():
     if not recipients:
         return jsonify({"error": "Nobody has turned on product updates yet.", "code": "no_subscribers"}), 400
 
+    result, error = _store_and_send(subject, body, recipients, admin)
+    if error:
+        return error
+    current_app.logger.info("Newsletter %r sent to %d subscriber(s) by %s", subject, result["sent"], admin.username)
+    return jsonify(result), 200
+
+
+def _store_and_send(subject: str, body: str, recipients: list[User], sent_by: User | None):
+    """Save the issue, email it, then publish it on the Updates page.
+    ({sent, update_id}, None) or (None, error_response)."""
     # Stored first (unpublished): if the table is missing or the write
     # fails, nothing has been emailed yet.
-    issue = NewsletterIssue(subject=subject, body=body, sent_by_id=admin.id)
+    issue = NewsletterIssue(subject=subject, body=body, sent_by_id=sent_by.id if sent_by else None)
     db.session.add(issue)
     db.session.commit()
 
@@ -212,17 +226,78 @@ def send_newsletter():
         sent = send_newsletter_batch(subject, body, [(u.email, unsubscribe_token(u)) for u in recipients])
     except requests.RequestException as exc:
         current_app.logger.error("Newsletter %r (issue %d) failed partway: %s", subject, issue.id, exc)
-        return jsonify({
+        return None, (jsonify({
             "error": "Sending stopped partway. Check the server log before sending again, so nobody gets it twice.",
             "code": "newsletter_send_failed",
-        }), 502
+        }), 502)
 
     issue.published = True
     issue.recipient_count = sent
     issue.sent_at = datetime.now(timezone.utc).replace(tzinfo=None)
     db.session.commit()
-    current_app.logger.info("Newsletter %r sent to %d subscriber(s) by %s", subject, sent, admin.username)
-    return jsonify({"sent": sent, "update_id": issue.id}), 200
+    return {"sent": sent, "update_id": issue.id}, None
+
+
+# ---- Weekly update (scheduled job) ------------------------------------------
+# Called by .github/workflows/weekly-newsletter.yml, not by people: both
+# routes need `Authorization: Bearer <NEWSLETTER_CRON_TOKEN>` and are off
+# (404) on a deployment that doesn't set that variable.
+
+CRON_TOKEN_ENV = "NEWSLETTER_CRON_TOKEN"
+
+
+def _require_cron_token():
+    expected = os.environ.get(CRON_TOKEN_ENV) or ""
+    if not expected:
+        return jsonify({"error": "Not found", "code": "not_found"}), 404
+    given = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        return jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401
+    return None
+
+
+@newsletter_bp.route("/newsletter/weekly/draft", methods=["POST"])
+@limiter.limit("10 per hour")
+def draft_weekly_newsletter():
+    """
+    Draft this week's update from the changes that reached production:
+    JSON body {changes: [{title, body}]}. Returns {draft: {subject, body}},
+    or {draft: null} when nothing in them is worth telling users about.
+    Nothing is saved or sent.
+    """
+    error = _require_cron_token()
+    if error:
+        return error
+    changes = (request.get_json(silent=True) or {}).get("changes")
+    if not isinstance(changes, list) or not all(isinstance(c, dict) for c in changes):
+        return jsonify({"error": "changes must be a list of {title, body}.", "code": "invalid_changes"}), 400
+    try:
+        draft = draft_weekly_update(changes)
+    except translation.TranslationError as exc:
+        current_app.logger.error("Drafting the weekly update failed: %s", exc)
+        return jsonify({"error": "The update couldn't be written right now.", "code": "draft_failed"}), 502
+    return jsonify({"draft": draft}), 200
+
+
+@newsletter_bp.route("/newsletter/weekly/send", methods=["POST"])
+@limiter.limit("10 per hour")
+def send_weekly_newsletter():
+    """
+    Publish a drafted update on the Updates page and email it to every
+    subscriber: JSON body {subject, body}. With no subscribers it's still
+    published on the page. Returns {sent, update_id}.
+    """
+    error = _require_cron_token()
+    if error:
+        return error
+    subject, body, error = _read_newsletter()
+    if error:
+        return error
+    result, error = _store_and_send(subject, body, subscribers(), None)
+    if error:
+        return error
+    current_app.logger.info("Weekly update %r sent to %d subscriber(s)", subject, result["sent"])
+    return jsonify(result), 200
 
 
 @newsletter_bp.route("/updates", methods=["GET"])
