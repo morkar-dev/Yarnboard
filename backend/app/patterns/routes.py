@@ -39,7 +39,7 @@ import uuid
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
+from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..translation_sync import sync_translation
 from ..scraper import (
@@ -93,7 +93,21 @@ def _tags_from(data: dict) -> tuple[dict, str | None]:
         if value is not None and value not in allowed:
             return {}, f"{field} must be one of: {', '.join(allowed)}"
         tags[field] = value
+    if "book" in data:
+        book = clean_book(data.get("book"))
+        if book and len(book) > BOOK_MAX_CHARS:
+            return {}, f"book must be at most {BOOK_MAX_CHARS} characters"
+        tags["book"] = book
     return tags, None
+
+
+def clean_book(raw) -> str | None:
+    """A book name with its spacing tidied (trimmed, runs of spaces made
+    one), or None for blank -- so "Knitting  Without Tears " and
+    "Knitting Without Tears" are the same book in the filter."""
+    if not isinstance(raw, str):
+        return None
+    return " ".join(raw.split()) or None
 
 
 def _can_view(user: User | None, pattern: Pattern) -> bool:
@@ -520,6 +534,7 @@ def submit_pattern():
             difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
             craft: {type: string, enum: [crochet, knitting, tunisian, other]}
             category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
+            book: {type: string, maxLength: 200, description: The book the pattern comes from; blank clears it}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -663,6 +678,7 @@ def edit_pattern(pattern_id):
             difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
             craft: {type: string, enum: [crochet, knitting, tunisian, other]}
             category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
+            book: {type: string, maxLength: 200, description: The book the pattern comes from; blank clears it}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -1694,8 +1710,8 @@ def community_patterns():
 
 
 def _matching(query, search: str | None):
-    """Narrow `query` to patterns whose title (in any language) or author
-    contains `search`, case-insensitively. No-op for an empty search."""
+    """Narrow `query` to patterns whose title (in any language), author or
+    book contains `search`, case-insensitively. No-op for an empty search."""
     search = (search or "").strip()
     if not search:
         return query
@@ -1707,6 +1723,7 @@ def _matching(query, search: str | None):
         Pattern.title_he.ilike(like, escape="\\"),
         Pattern.title_en.ilike(like, escape="\\"),
         Pattern.author.ilike(like, escape="\\"),
+        Pattern.book.ilike(like, escape="\\"),
     ))
 
 
@@ -1747,7 +1764,9 @@ def library_patterns():
 
     `q` (optional) narrows the list like /community's search;
     `difficulty`, `craft` and `category` (optional, one value each) keep
-    only patterns with that tag. `sort` is newest (default), oldest,
+    only patterns with that tag, and `book` only patterns from that book
+    (exact name, ignoring case and extra spaces -- the names
+    /library/books lists). `sort` is newest (default), oldest,
     title (A-Z), or difficulty (easiest first, untagged last).
     ---
     tags: [Patterns]
@@ -1769,6 +1788,10 @@ def library_patterns():
         type: string
         required: false
       - in: query
+        name: book
+        type: string
+        required: false
+      - in: query
         name: sort
         type: string
         enum: [newest, oldest, title, difficulty]
@@ -1781,18 +1804,13 @@ def library_patterns():
     """
     user_id = get_current_user_id()
     user = User.query.get(user_id) if user_id else None
-
-    visible = Pattern.is_public.is_(True)
-    shared_ids: set[int] = set()
-    saved_ids: set[int] = set()
-    if user:
-        shared_ids = {
-            share.pattern_id for share in PatternShare.query.filter_by(user_id=user.id).all()
-        }
-        saved_ids = {p.id for p in user.saved_patterns}
-        visible = or_(visible, Pattern.uploader_id == user.id, Pattern.id.in_(shared_ids))
+    visible, shared_ids = _library_scope(user)
+    saved_ids = {p.id for p in user.saved_patterns} if user else set()
 
     query = _matching(Pattern.query.filter(visible), request.args.get("q"))
+    book = clean_book(request.args.get("book"))
+    if book:
+        query = query.filter(func.lower(Pattern.book) == book.lower())
     for field, allowed in PATTERN_TAGS.items():
         value = request.args.get(field)
         if not value:
@@ -1824,6 +1842,50 @@ def library_patterns():
         return data
 
     return jsonify([item(p) for p in patterns]), 200
+
+
+def _library_scope(user: User | None):
+    """(filter, shared pattern ids) for the patterns in this viewer's
+    library: public ones, plus -- when logged in -- their own uploads and
+    patterns shared with them."""
+    visible = Pattern.is_public.is_(True)
+    shared_ids: set[int] = set()
+    if user:
+        shared_ids = {
+            share.pattern_id for share in PatternShare.query.filter_by(user_id=user.id).all()
+        }
+        visible = or_(visible, Pattern.uploader_id == user.id, Pattern.id.in_(shared_ids))
+    return visible, shared_ids
+
+
+@patterns_bp.route("/library/books", methods=["GET"])
+def library_books():
+    """The books that patterns in this viewer's library come from (see
+    /library), A-Z, each once -- the choices for the Patterns page's book
+    filter. Names that differ only in case count as one book, shown the
+    way it was first entered.
+    ---
+    tags: [Patterns]
+    responses:
+      200:
+        description: Book names, sorted
+        schema:
+          type: array
+          items: {type: string}
+    """
+    user_id = get_current_user_id()
+    user = User.query.get(user_id) if user_id else None
+    visible, _ = _library_scope(user)
+    rows = (
+        Pattern.query.filter(visible, Pattern.book.isnot(None))
+        .order_by(Pattern.created_at.asc(), Pattern.id.asc())
+        .with_entities(Pattern.book)
+        .all()
+    )
+    books: dict[str, str] = {}
+    for (name,) in rows:
+        books.setdefault(name.lower(), name)
+    return jsonify(sorted(books.values(), key=str.lower)), 200
 
 
 @patterns_bp.route("/shared-with-me", methods=["GET"])

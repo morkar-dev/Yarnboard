@@ -266,13 +266,22 @@ export function fetchLibrary(options: LibraryOptions = {}) {
 }
 
 /** GET /api/patterns/library's query: a search, one value per tag (see
- * utils/patternTags.ts), and a sort. Empty values are left out. */
+ * utils/patternTags.ts), a book, and a sort. Empty values are left out. */
 export interface LibraryOptions {
   q?: string;
   difficulty?: string;
   craft?: string;
   category?: string;
+  /** Exact book name, as fetchLibraryBooks lists it. */
+  book?: string;
   sort?: string;
+}
+
+/** The books that patterns in this visitor's library come from, A-Z --
+ * the choices for the Patterns page's book filter and the review form's
+ * book suggestions. See GET /api/patterns/library/books. */
+export function fetchLibraryBooks() {
+  return request<string[]>("/api/patterns/library/books");
 }
 
 /** `query` (optional) narrows to patterns whose title -- in any language

@@ -126,7 +126,7 @@ export default function PatternDetailPage() {
         )}
       </div>
       <AttributionTag pattern={pattern} />
-      {(pattern.difficulty || pattern.craft || pattern.category) && (
+      {(pattern.difficulty || pattern.craft || pattern.category || pattern.book) && (
         <div className="d-flex flex-wrap gap-1 mb-3">
           <PatternTagBadges pattern={pattern} />
         </div>

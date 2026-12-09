@@ -138,6 +138,11 @@
       "bags": "Bags",
       "baby": "Baby",
       "other": "Other"
+    },
+    "book": {
+      "label": "Book",
+      "placeholder": "The book this pattern is from, if any",
+      "allFrom": "All patterns from {{book}}"
     }
   },
   "community": {
