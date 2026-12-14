@@ -601,3 +601,27 @@ export function sendNewsletter(draft: NewsletterDraft, expectedCount: number) {
     body: JSON.stringify({ ...draft, expected_count: expectedCount }),
   });
 }
+
+/** This week's drafted update, held until it's sent at noon on Sunday. */
+export interface WeeklyNewsletterDraft extends NewsletterDraft {
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/** Admin only: the update waiting to go out at noon, or null. */
+export function fetchWeeklyDraft() {
+  return request<{ draft: WeeklyNewsletterDraft | null }>("/api/admin/newsletter/weekly-draft");
+}
+
+/** Admin only: change the waiting update before it goes out. */
+export function saveWeeklyDraft(draft: NewsletterDraft) {
+  return request<{ draft: WeeklyNewsletterDraft }>("/api/admin/newsletter/weekly-draft", {
+    method: "PUT",
+    body: JSON.stringify(draft),
+  });
+}
+
+/** Admin only: stop the waiting update, so nothing goes out this week. */
+export function cancelWeeklyDraft() {
+  return request<{ cancelled: boolean }>("/api/admin/newsletter/weekly-draft", { method: "DELETE" });
+}

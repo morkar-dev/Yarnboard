@@ -1,29 +1,47 @@
-# Every Sunday at 09:00 Israel time: tell users what reached production
-# this week. Lists the pull requests merged into `main` since the newest
-# update on the Updates page, has the site's AI draft a short update in
-# English and Hebrew (POST /api/newsletter/weekly/draft), then publishes it
-# on the Updates page and emails every subscriber (/send). A week with no
-# user-facing change sends nothing.
+# Every Sunday: tell users what reached production this week.
+#
+# 09:00 Israel time -- lists the pull requests merged into `main` since the
+#   newest update on the Updates page, has the site's AI draft a short
+#   update in English and Hebrew (POST /api/newsletter/weekly/draft), then
+#   holds it on the site and emails it, marked [Draft], for review
+#   (/review: to NEWSLETTER_REVIEW_EMAIL on Render, else the admins).
+#   Until noon it can be changed or stopped on the admin newsletter page.
+# 12:00 Israel time -- sends the waiting update, as it stands then, to every
+#   subscriber and posts it on the Updates page (/send). If it was stopped,
+#   or the week had no user-facing change, nothing goes out.
 #
 # Needs the repository secret NEWSLETTER_CRON_TOKEN, equal to the same
 # variable on the production Render service.
 #
-# Run it by hand from the Actions tab: "dry_run" (on by default) only
-# writes the draft into the run summary, without saving or sending it.
+# Run it by hand from the Actions tab: "dry-run" (the default) only writes
+# the draft into the run summary; "review" drafts and emails it for review
+# like the 09:00 run; "send" sends the waiting update like the 12:00 run.
+# "site" picks where (dev by default, to test the whole flow safely): dev
+# uses the dev API, the `dev` branch's history and the repository secret
+# NEWSLETTER_CRON_TOKEN_DEV (equal to NEWSLETTER_CRON_TOKEN on the dev
+# Render service). Scheduled runs are always production.
 name: Weekly newsletter
 
 on:
   schedule:
-    # Cron is UTC and Israel moves between UTC+2 and UTC+3, so both hours
-    # are scheduled and each run checks it's the one that is 09:00 there.
-    - cron: "0 6 * * 0"
+    # Cron is UTC and Israel moves between UTC+2 and UTC+3, so each time is
+    # scheduled at both hours and each run checks which one it is there.
+    - cron: "0 6 * * 0"  # 09:00 draft and review
     - cron: "0 7 * * 0"
+    - cron: "0 9 * * 0"  # 12:00 send
+    - cron: "0 10 * * 0"
   workflow_dispatch:
     inputs:
-      dry_run:
-        description: "Only draft it (don't save or send)"
-        type: boolean
-        default: true
+      action:
+        description: "dry-run: only draft it. review: draft and email it for review. send: send the waiting update."
+        type: choice
+        options: [dry-run, review, send]
+        default: dry-run
+      site:
+        description: "Which site to run against."
+        type: choice
+        options: [dev, production]
+        default: dev
 
 permissions:
   contents: read
@@ -37,39 +55,51 @@ jobs:
   newsletter:
     runs-on: ubuntu-latest
     env:
-      SITE: https://www.yarnboard.net
+      ON_DEV: ${{ github.event_name == 'workflow_dispatch' && inputs.site == 'dev' }}
+      SITE: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && (vars.SMOKE_DEV_API_URL || 'https://yarnboard-dev-api.onrender.com') || 'https://www.yarnboard.net' }}
+      BRANCH: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && 'dev' || 'main' }}
       GH_TOKEN: ${{ github.token }}
-      TOKEN: ${{ secrets.NEWSLETTER_CRON_TOKEN }}
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      TOKEN: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && secrets.NEWSLETTER_CRON_TOKEN_DEV || secrets.NEWSLETTER_CRON_TOKEN }}
     steps:
-      - name: Is it 09:00 in Israel?
+      - name: Which step is it?
         id: time
-        if: github.event_name == 'schedule'
         run: |
-          offset=$(TZ=Asia/Jerusalem date +%z | cut -c2-3)
-          want="0 $((9 - 10#$offset)) * * 0"
-          if [ "${{ github.event.schedule }}" != "$want" ]; then
-            echo "This run's schedule isn't 09:00 Israel time today; the other one is."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$TOKEN" ]; then
+            if [ "$ON_DEV" = "true" ]; then name=NEWSLETTER_CRON_TOKEN_DEV; else name=NEWSLETTER_CRON_TOKEN; fi
+            echo "::error::The $name secret isn't set."; exit 1
           fi
+          echo "Site: $SITE ($BRANCH)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "action=${{ inputs.action }}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          offset=$((10#$(TZ=Asia/Jerusalem date +%z | cut -c2-3)))
+          case "${{ github.event.schedule }}" in
+            "0 $((9 - offset)) * * 0") echo "action=review" >> "$GITHUB_OUTPUT" ;;
+            "0 $((12 - offset)) * * 0") echo "action=send" >> "$GITHUB_OUTPUT" ;;
+            *) echo "This run's hour isn't 09:00 or 12:00 in Israel today; the other run is." ;;
+          esac
 
       - uses: actions/checkout@v4
-        if: steps.time.outputs.skip != 'true'
+        if: steps.time.outputs.action == 'dry-run' || steps.time.outputs.action == 'review'
         with:
-          ref: main
+          ref: ${{ env.BRANCH }}
           fetch-depth: 0
 
       - name: List what reached production since the last update
         id: changes
-        if: steps.time.outputs.skip != 'true'
+        if: steps.time.outputs.action == 'dry-run' || steps.time.outputs.action == 'review'
         run: |
-          if [ -z "$TOKEN" ]; then echo "::error::The NEWSLETTER_CRON_TOKEN secret isn't set."; exit 1; fi
           since=$(curl -fsS "$SITE/api/updates" | jq -r '.updates[0].sent_at // empty')
-          if [ -z "$since" ]; then echo "::error::Couldn't read the newest update's date."; exit 1; fi
-          # The last commit on main before that update: everything after it is new.
+          if [ -z "$since" ]; then
+            # No update sent yet on this site (a fresh dev database): take the last week.
+            since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%S)
+          fi
+          # The last commit on the branch before that update: everything after it is new.
           base=$(git rev-list -1 --first-parent --before="${since}Z" HEAD)
           range="${base:+$base..}HEAD"
           # Feature pull requests only -- not the dev -> main merges that carry them.
+          # (On dev, feature branches merge straight in, so the same filter works.)
           numbers=$(git log "$range" --merges --format=%s \
             | sed -nE 's/^Merge pull request #([0-9]+) from (.*)$/\1 \2/p' \
             | awk '$2 !~ /\/(dev|main)$/ {print $1}' | sort -un)
@@ -84,7 +114,7 @@ jobs:
 
       - name: Draft the update
         id: draft
-        if: steps.time.outputs.skip != 'true' && steps.changes.outputs.count != '0'
+        if: steps.changes.outputs.count != '' && steps.changes.outputs.count != '0'
         run: |
           jq '{changes: .}' changes.json > request.json
           curl -fsS -X POST "$SITE/api/newsletter/weekly/draft" \
@@ -102,10 +132,17 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publish and email it
-        if: steps.time.outputs.skip != 'true' && steps.changes.outputs.count != '0' && steps.draft.outputs.empty != 'true' && env.DRY_RUN != 'true'
+      - name: Hold it and email it for review
+        if: steps.time.outputs.action == 'review' && steps.changes.outputs.count != '0' && steps.draft.outputs.empty != 'true'
         run: |
-          jq .draft draft.json > send.json
-          curl -fsS -X POST "$SITE/api/newsletter/weekly/send" \
+          jq .draft draft.json > review.json
+          curl -fsS -X POST "$SITE/api/newsletter/weekly/review" \
             -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-            --data @send.json | jq '{sent, update_id}' | tee -a "$GITHUB_STEP_SUMMARY"
+            --data @review.json | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Emailed for review. It goes out at 12:00 unless it's stopped on the admin newsletter page." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Send the waiting update
+        if: steps.time.outputs.action == 'send'
+        run: |
+          curl -fsS -X POST "$SITE/api/newsletter/weekly/send" -H "Authorization: Bearer $TOKEN" \
+            | jq '{sent, update_id}' | tee -a "$GITHUB_STEP_SUMMARY"

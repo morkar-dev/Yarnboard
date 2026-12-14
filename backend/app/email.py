@@ -193,6 +193,22 @@ def newsletter_html(body: str, unsubscribe_url: str) -> str:
     )
 
 
+def send_weekly_draft_for_review(to_email: str, subject: str, body: str) -> None:
+    """
+    Email this week's drafted update to the person who reviews it before
+    it goes out, marked [Draft], with a link to change or stop it. Uses
+    the newsletter key. Raises requests.RequestException on failure.
+    """
+    admin_url = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173") + "/admin/newsletter"
+    note = (
+        '<p style="background:#fff3cd;padding:12px;border-radius:6px">'
+        "<strong>Draft for review.</strong> This update goes out to every subscriber "
+        "today at 12:00 (Israel time) and is posted on the Updates page. "
+        f'To change it or stop it, open <a href="{html.escape(admin_url)}">the newsletter page</a> before then.</p>'
+    )
+    _deliver("RESEND_NEWSLETTER", to_email, f"[Draft] {subject}", note + render_newsletter_body(body))
+
+
 def newsletter_unsubscribe_urls(token: str) -> tuple[str, str]:
     """(page link for the footer, API link for the List-Unsubscribe
     header). Mail apps' one-click unsubscribe POSTs straight to the

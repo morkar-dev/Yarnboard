@@ -269,6 +269,16 @@ logged. Unsubscribe links are signed with `SECRET_KEY`, so rotating it
 invalidates links in emails already sent (people can still turn it off in
 settings).
 
+**Weekly update.** `.github/workflows/weekly-newsletter.yml` runs every
+Sunday. At 09:00 (Israel time) the site's AI drafts an update from the pull
+requests that reached `main` that week; it's held on the site and emailed,
+marked `[Draft]`, to `NEWSLETTER_REVIEW_EMAIL` (every admin when unset).
+Until 12:00 an admin can change it or stop it on the newsletter page. At
+12:00 whatever is waiting goes to every subscriber and onto the Updates
+page. Both runs need `NEWSLETTER_CRON_TOKEN` on the server and as a
+repository secret. The held draft lives in the `weekly_newsletter_draft`
+table: run `flask --app wsgi init-db` once on an existing database to add it.
+
 ## GitLab CI
 
 The repository lives on GitHub (`morkar-dev/Yarnboard`); `.github/workflows/`

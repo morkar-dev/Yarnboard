@@ -652,3 +652,29 @@ class NewsletterIssue(db.Model):
             "body": self.body,
             "sent_at": self.sent_at.isoformat() if self.sent_at else None,
         }
+
+
+class WeeklyNewsletterDraft(db.Model):
+    """
+    This week's update, drafted on Sunday morning by the weekly job and
+    held here until it goes out at noon (see newsletter/routes.py). The
+    draft is emailed for review first; an admin can change it or stop it
+    from the admin newsletter page until then. At most one row: a new
+    draft replaces the old one, and sending or stopping it deletes it.
+    """
+
+    __tablename__ = "weekly_newsletter_draft"
+
+    id = db.Column(db.Integer, primary_key=True)
+    subject = db.Column(db.String(150), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    updated_at = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            "subject": self.subject,
+            "body": self.body,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

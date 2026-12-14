@@ -1,4 +1,5 @@
-"""The weekly product update: POST /api/newsletter/weekly/draft and /send,
+"""The weekly product update: POST /api/newsletter/weekly/draft, /review
+and /send, plus the admin routes that change or stop a waiting update,
 called by .github/workflows/weekly-newsletter.yml with a Bearer token.
 The AI call (translation._call_model) and Resend are faked."""
 
@@ -9,7 +10,7 @@ import pytest
 import app.email as email_module
 from app import translation
 from app.extensions import db
-from app.models import NewsletterIssue, User
+from app.models import NewsletterIssue, User, WeeklyNewsletterDraft
 from app.newsletter import weekly
 
 TOKEN = "weekly-test-token-0123456789"
@@ -64,12 +65,14 @@ def _subscriber(app, username, subscribed=True):
 def test_the_weekly_routes_are_off_without_a_token_configured(client, monkeypatch):
     monkeypatch.delenv("NEWSLETTER_CRON_TOKEN", raising=False)
     assert client.post("/api/newsletter/weekly/draft", json=CHANGES, headers=AUTH).status_code == 404
+    assert client.post("/api/newsletter/weekly/review", json={"subject": "s", "body": "b"}, headers=AUTH).status_code == 404
     assert client.post("/api/newsletter/weekly/send", json={"subject": "s", "body": "b"}, headers=AUTH).status_code == 404
 
 
 @pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN + "x"}])
 def test_the_weekly_routes_need_the_right_token(client, token, headers):
     assert client.post("/api/newsletter/weekly/draft", json=CHANGES, headers=headers).status_code == 401
+    assert client.post("/api/newsletter/weekly/review", json={"subject": "s", "body": "b"}, headers=headers).status_code == 401
     assert client.post("/api/newsletter/weekly/send", json={"subject": "s", "body": "b"}, headers=headers).status_code == 401
 
 
@@ -132,25 +135,177 @@ def test_at_most_six_lines(monkeypatch):
     assert draft["body"].count("\n") == weekly.MAX_ITEMS - 1
 
 
-# --- Sending --------------------------------------------------------------------
+# --- Review, then send -----------------------------------------------------------
 
-def test_send_publishes_the_update_and_emails_subscribers(client, app, token, sent):
+DRAFT = {"subject": "07/12/26 · Icons", "body": "[bell] Hi."}
+
+
+def _emails(calls):
+    """Every email handed to Resend: single sends are a dict, batches a list."""
+    return [e for call in calls for e in (call if isinstance(call, list) else [call])]
+
+
+def _admin(app, client=None, username="boss"):
+    with app.app_context():
+        user = User(username=username, email=f"{username}@test.com", password_hash="x",
+                    email_verified=True, is_admin=True)
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+    if client is not None:
+        with client.session_transaction() as session:
+            session["user_id"] = user_id
+    return user_id
+
+
+def test_review_holds_the_draft_and_emails_it_marked_draft(client, app, token, sent, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
+    _subscriber(app, "jane")
+
+    resp = client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+
+    assert resp.status_code == 200
+    assert resp.get_json() == {"review_sent_to": 1}
+    [email] = _emails(sent)
+    assert email["to"] == ["reviewer@test.com"]  # not the subscribers
+    assert email["subject"] == "[Draft] 07/12/26 · Icons"
+    assert "12:00" in email["html"] and "/admin/newsletter" in email["html"]
+    with app.app_context():
+        assert WeeklyNewsletterDraft.query.one().subject == DRAFT["subject"]
+        assert NewsletterIssue.query.count() == 0  # nothing published yet
+    assert client.get("/api/updates").get_json()["updates"] == []
+
+
+def test_review_goes_to_the_admins_when_no_reviewer_is_set(client, app, token, sent, monkeypatch):
+    monkeypatch.delenv("NEWSLETTER_REVIEW_EMAIL", raising=False)
+    _admin(app)
+
+    client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+
+    assert [e["to"][0] for e in _emails(sent)] == ["boss@test.com"]
+
+
+def test_a_new_draft_replaces_the_waiting_one(client, app, token, sent, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
+    client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+    client.post("/api/newsletter/weekly/review", json={"subject": "Second", "body": "Two."}, headers=AUTH)
+
+    with app.app_context():
+        assert [d.subject for d in WeeklyNewsletterDraft.query.all()] == ["Second"]
+
+
+def test_review_that_cant_be_emailed_is_a_502(client, app, token, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
+    monkeypatch.setenv("RESEND_NEWSLETTER", "test-key")
+
+    def failing_post(*args, **kwargs):
+        raise email_module.requests.ConnectionError("down")
+
+    monkeypatch.setattr(email_module.requests, "post", failing_post)
+
+    resp = client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+
+    assert resp.status_code == 502
+    assert resp.get_json()["code"] == "review_send_failed"
+
+
+def test_send_publishes_the_waiting_update_and_emails_subscribers(client, app, token, sent, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
     _subscriber(app, "jane")
     _subscriber(app, "sam", subscribed=False)
+    client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+    sent.clear()
 
-    resp = client.post("/api/newsletter/weekly/send", json={"subject": "07/12/26 · Icons", "body": "[bell] Hi."}, headers=AUTH)
+    resp = client.post("/api/newsletter/weekly/send", headers=AUTH)
 
     assert resp.status_code == 200
     assert resp.get_json()["sent"] == 1
-    assert [e["to"][0] for call in sent for e in call] == ["jane@test.com"]
-    updates = client.get("/api/updates").get_json()["updates"]
-    assert updates[0]["subject"] == "07/12/26 · Icons"
+    assert [e["to"][0] for e in _emails(sent)] == ["jane@test.com"]
+    assert client.get("/api/updates").get_json()["updates"][0]["subject"] == DRAFT["subject"]
+    with app.app_context():
+        assert WeeklyNewsletterDraft.query.count() == 0  # sent once, not again next week
 
 
-def test_send_with_no_subscribers_still_publishes_the_update(client, token, sent):
-    resp = client.post("/api/newsletter/weekly/send", json={"subject": "07/12/26 · Icons", "body": "[bell] Hi."}, headers=AUTH)
+def test_send_with_no_subscribers_still_publishes_the_update(client, token, sent, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
+    client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+    sent.clear()
+
+    resp = client.post("/api/newsletter/weekly/send", headers=AUTH)
 
     assert resp.status_code == 200
     assert resp.get_json()["sent"] == 0
     assert sent == []
-    assert client.get("/api/updates").get_json()["updates"][0]["subject"] == "07/12/26 · Icons"
+    assert client.get("/api/updates").get_json()["updates"][0]["subject"] == DRAFT["subject"]
+
+
+def test_send_with_nothing_waiting_sends_nothing(client, app, token, sent):
+    _subscriber(app, "jane")
+
+    resp = client.post("/api/newsletter/weekly/send", headers=AUTH)
+
+    assert resp.get_json() == {"sent": 0, "update_id": None}
+    assert sent == []
+    assert client.get("/api/updates").get_json()["updates"] == []
+
+
+def test_a_draft_left_from_an_earlier_week_is_not_sent(client, app, token, sent):
+    _subscriber(app, "jane")
+    with app.app_context():
+        db.session.add(WeeklyNewsletterDraft(subject="Old", body="Old.", created_at=datetime(2026, 1, 4, 7, 0)))
+        db.session.commit()
+
+    assert client.post("/api/newsletter/weekly/send", headers=AUTH).get_json()["sent"] == 0
+    assert sent == []
+    with app.app_context():
+        assert WeeklyNewsletterDraft.query.count() == 0
+
+
+def test_an_admin_sees_changes_and_the_change_is_what_goes_out(client, app, token, sent, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
+    _subscriber(app, "jane")
+    client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+    _admin(app, client)
+
+    assert client.get("/api/admin/newsletter/weekly-draft").get_json()["draft"]["subject"] == DRAFT["subject"]
+    resp = client.put("/api/admin/newsletter/weekly-draft", json={"subject": "Better title", "body": "[bell] Better."})
+    assert resp.status_code == 200
+    assert resp.get_json()["draft"]["updated_at"]
+
+    client.post("/api/newsletter/weekly/send", headers=AUTH)
+    update = client.get("/api/updates").get_json()["updates"][0]
+    assert (update["subject"], update["body"]) == ("Better title", "[bell] Better.")
+
+
+def test_an_admin_can_stop_the_waiting_update(client, app, token, sent, monkeypatch):
+    monkeypatch.setenv("NEWSLETTER_REVIEW_EMAIL", "reviewer@test.com")
+    _subscriber(app, "jane")
+    client.post("/api/newsletter/weekly/review", json=DRAFT, headers=AUTH)
+    _admin(app, client)
+    sent.clear()
+
+    assert client.delete("/api/admin/newsletter/weekly-draft").get_json() == {"cancelled": True}
+    assert client.get("/api/admin/newsletter/weekly-draft").get_json() == {"draft": None}
+    assert client.post("/api/newsletter/weekly/send", headers=AUTH).get_json()["sent"] == 0
+    assert sent == []
+
+
+def test_changing_with_nothing_waiting_is_a_404(client, app):
+    _admin(app, client)
+    resp = client.put("/api/admin/newsletter/weekly-draft", json=DRAFT)
+    assert resp.status_code == 404
+    assert resp.get_json()["code"] == "no_weekly_draft"
+
+
+def test_only_admins_see_or_change_the_waiting_update(client, app):
+    with app.app_context():
+        user = User(username="jane", email="jane@test.com", password_hash="x", email_verified=True)
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+    assert client.get("/api/admin/newsletter/weekly-draft").status_code == 401
+    with client.session_transaction() as session:
+        session["user_id"] = user_id
+    assert client.get("/api/admin/newsletter/weekly-draft").status_code == 403
+    assert client.put("/api/admin/newsletter/weekly-draft", json=DRAFT).status_code == 403
+    assert client.delete("/api/admin/newsletter/weekly-draft").status_code == 403

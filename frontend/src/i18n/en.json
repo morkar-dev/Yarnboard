@@ -483,7 +483,17 @@
     "sent_other": "Sent to {{count}} subscribers.",
     "noSubscribers": "Nobody has turned on product updates yet, so there's no one to send to.",
     "failed": "That didn't work. Try again in a moment.",
-    "adminOnly": "Only admins can send newsletters."
+    "adminOnly": "Only admins can send newsletters.",
+    "weekly": {
+      "title": "This week's update is waiting for review",
+      "help": "It was drafted this morning and goes out to every subscriber at 12:00 (Israel time). It's loaded below: change it and save, or stop it.",
+      "save": "Save changes",
+      "saved": "Saved. This version goes out at 12:00.",
+      "stop": "Don't send it",
+      "stopConfirm": "Stop this week's update? Nothing will go out today.",
+      "stopYes": "Yes, stop it",
+      "stopped": "Stopped. Nothing goes out this week."
+    }
   },
   "updates": {
     "title": "What's new",
