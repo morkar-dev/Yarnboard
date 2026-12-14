@@ -16,6 +16,10 @@
 # Run it by hand from the Actions tab: "dry-run" (the default) only writes
 # the draft into the run summary; "review" drafts and emails it for review
 # like the 09:00 run; "send" sends the waiting update like the 12:00 run.
+# "site" picks where (dev by default, to test the whole flow safely): dev
+# uses the dev API, the `dev` branch's history and the repository secret
+# NEWSLETTER_CRON_TOKEN_DEV (equal to NEWSLETTER_CRON_TOKEN on the dev
+# Render service). Scheduled runs are always production.
 name: Weekly newsletter
 
 on:
@@ -33,6 +37,11 @@ on:
         type: choice
         options: [dry-run, review, send]
         default: dry-run
+      site:
+        description: "Which site to run against."
+        type: choice
+        options: [dev, production]
+        default: dev
 
 permissions:
   contents: read
@@ -46,14 +55,20 @@ jobs:
   newsletter:
     runs-on: ubuntu-latest
     env:
-      SITE: https://www.yarnboard.net
+      ON_DEV: ${{ github.event_name == 'workflow_dispatch' && inputs.site == 'dev' }}
+      SITE: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && (vars.SMOKE_DEV_API_URL || 'https://yarnboard-dev-api.onrender.com') || 'https://www.yarnboard.net' }}
+      BRANCH: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && 'dev' || 'main' }}
       GH_TOKEN: ${{ github.token }}
-      TOKEN: ${{ secrets.NEWSLETTER_CRON_TOKEN }}
+      TOKEN: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && secrets.NEWSLETTER_CRON_TOKEN_DEV || secrets.NEWSLETTER_CRON_TOKEN }}
     steps:
       - name: Which step is it?
         id: time
         run: |
-          if [ -z "$TOKEN" ]; then echo "::error::The NEWSLETTER_CRON_TOKEN secret isn't set."; exit 1; fi
+          if [ -z "$TOKEN" ]; then
+            if [ "$ON_DEV" = "true" ]; then name=NEWSLETTER_CRON_TOKEN_DEV; else name=NEWSLETTER_CRON_TOKEN; fi
+            echo "::error::The $name secret isn't set."; exit 1
+          fi
+          echo "Site: $SITE ($BRANCH)" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "action=${{ inputs.action }}" >> "$GITHUB_OUTPUT"
             exit 0
@@ -68,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.time.outputs.action == 'dry-run' || steps.time.outputs.action == 'review'
         with:
-          ref: main
+          ref: ${{ env.BRANCH }}
           fetch-depth: 0
 
       - name: List what reached production since the last update
@@ -76,11 +91,15 @@ jobs:
         if: steps.time.outputs.action == 'dry-run' || steps.time.outputs.action == 'review'
         run: |
           since=$(curl -fsS "$SITE/api/updates" | jq -r '.updates[0].sent_at // empty')
-          if [ -z "$since" ]; then echo "::error::Couldn't read the newest update's date."; exit 1; fi
-          # The last commit on main before that update: everything after it is new.
+          if [ -z "$since" ]; then
+            # No update sent yet on this site (a fresh dev database): take the last week.
+            since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%S)
+          fi
+          # The last commit on the branch before that update: everything after it is new.
           base=$(git rev-list -1 --first-parent --before="${since}Z" HEAD)
           range="${base:+$base..}HEAD"
           # Feature pull requests only -- not the dev -> main merges that carry them.
+          # (On dev, feature branches merge straight in, so the same filter works.)
           numbers=$(git log "$range" --merges --format=%s \
             | sed -nE 's/^Merge pull request #([0-9]+) from (.*)$/\1 \2/p' \
             | awk '$2 !~ /\/(dev|main)$/ {print $1}' | sort -un)
