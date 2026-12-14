@@ -21,7 +21,15 @@ async function writeDraft(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
   vi.restoreAllMocks();
   mockUser(true);
+  vi.spyOn(api, "fetchWeeklyDraft").mockResolvedValue({ draft: null });
 });
+
+const WEEKLY = {
+  subject: "14/12/26 · Book tags",
+  body: "[book] Filter patterns by book.",
+  created_at: "2026-12-14T07:00:00",
+  updated_at: null,
+};
 
 describe("AdminNewsletterPage", () => {
   it("is only for admins", () => {
@@ -72,5 +80,47 @@ describe("AdminNewsletterPage", () => {
     await writeDraft(user);
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Send to subscribers" })).toBeDisabled());
+  });
+
+  it("loads the waiting weekly update and saves changes to it", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "fetchNewsletterStatus").mockResolvedValue({ subscriber_count: 3 });
+    vi.spyOn(api, "fetchWeeklyDraft").mockResolvedValue({ draft: WEEKLY });
+    const save = vi
+      .spyOn(api, "saveWeeklyDraft")
+      .mockImplementation(async (d) => ({ draft: { ...WEEKLY, ...d, updated_at: "2026-12-14T08:00:00" } }));
+    render(<AdminNewsletterPage />);
+
+    expect(await screen.findByText("This week's update is waiting for review")).toBeInTheDocument();
+    expect(screen.getByLabelText("Subject")).toHaveValue(WEEKLY.subject);
+    expect(screen.queryByRole("button", { name: "Send to subscribers" })).toBeNull(); // noon sends it
+    const saveButton = screen.getByRole("button", { name: "Save changes" });
+    expect(saveButton).toBeDisabled();
+
+    await user.clear(screen.getByLabelText("Subject"));
+    await user.type(screen.getByLabelText("Subject"), "Better title");
+    await user.click(saveButton);
+
+    expect(save).toHaveBeenCalledWith({ subject: "Better title", body: WEEKLY.body });
+    expect(await screen.findByText("Saved. This version goes out at 12:00.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  });
+
+  it("stops the waiting weekly update only after confirming", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "fetchNewsletterStatus").mockResolvedValue({ subscriber_count: 3 });
+    vi.spyOn(api, "fetchWeeklyDraft").mockResolvedValue({ draft: WEEKLY });
+    const cancel = vi.spyOn(api, "cancelWeeklyDraft").mockResolvedValue({ cancelled: true });
+    render(<AdminNewsletterPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Don't send it" }));
+    expect(cancel).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Yes, stop it" }));
+
+    expect(cancel).toHaveBeenCalled();
+    expect(await screen.findByText("Stopped. Nothing goes out this week.")).toBeInTheDocument();
+    expect(screen.queryByText("This week's update is waiting for review")).toBeNull();
+    expect(screen.getByLabelText("Subject")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Send to subscribers" })).toBeInTheDocument();
   });
 });

@@ -5,21 +5,30 @@
  * backend/app/newsletter/routes.py). Sending has an in-page confirmation
  * naming the subject and the number of recipients, and the server refuses
  * the send if that number changed in the meantime.
+ *
+ * On Sunday mornings the weekly job holds a drafted update here until it
+ * goes out at noon (see .github/workflows/weekly-newsletter.yml). While
+ * one is waiting it's loaded into the form, and the admin can save
+ * changes to it or stop it; sending it is left to the noon run.
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Card, Form, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import {
   ApiError,
+  cancelWeeklyDraft,
   fetchNewsletterStatus,
+  fetchWeeklyDraft,
   previewNewsletter,
+  saveWeeklyDraft,
   sendNewsletter,
   sendTestNewsletter,
+  type NewsletterDraft,
 } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 
-type Busy = null | "preview" | "test" | "send";
+type Busy = null | "preview" | "test" | "send" | "save" | "stop";
 
 export default function AdminNewsletterPage() {
   const { t } = useTranslation();
@@ -32,12 +41,23 @@ export default function AdminNewsletterPage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [notice, setNotice] = useState<{ variant: "success" | "danger"; text: string } | null>(null);
+  // This week's update waiting to go out at noon, as last saved.
+  const [weekly, setWeekly] = useState<NewsletterDraft | null>(null);
+  const [stopping, setStopping] = useState(false);
 
   useEffect(() => {
     if (!user?.is_admin) return;
     fetchNewsletterStatus()
       .then((r) => setCount(r.subscriber_count))
       .catch((err) => setNotice({ variant: "danger", text: getErrorMessage(err, t("newsletter.failed")) }));
+    fetchWeeklyDraft()
+      .then(({ draft }) => {
+        if (!draft) return;
+        setWeekly({ subject: draft.subject, body: draft.body });
+        setSubject(draft.subject);
+        setBody(draft.body);
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.is_admin]);
 
@@ -46,6 +66,7 @@ export default function AdminNewsletterPage() {
 
   const draft = { subject: subject.trim(), body: body.trim() };
   const ready = draft.subject.length > 0 && draft.body.length > 0;
+  const weeklyChanged = weekly !== null && (draft.subject !== weekly.subject || draft.body !== weekly.body);
 
   function edit(setter: (v: string) => void, value: string) {
     setter(value);
@@ -85,6 +106,56 @@ export default function AdminNewsletterPage() {
       </div>
 
       {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
+      {weekly && (
+        <Alert variant="info" className="d-flex flex-column gap-2" data-testid="weekly-draft">
+          <strong>{t("newsletter.weekly.title")}</strong>
+          <span>{t("newsletter.weekly.help")}</span>
+          {stopping ? (
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <span>{t("newsletter.weekly.stopConfirm")}</span>
+              <Button
+                variant="danger"
+                disabled={busy !== null}
+                onClick={() =>
+                  run("stop", async () => {
+                    await cancelWeeklyDraft();
+                    setWeekly(null);
+                    setStopping(false);
+                    setSubject("");
+                    setBody("");
+                    setPreview(null);
+                    setNotice({ variant: "success", text: t("newsletter.weekly.stopped") });
+                  })
+                }
+              >
+                {busy === "stop" ? <Spinner animation="border" size="sm" /> : t("newsletter.weekly.stopYes")}
+              </Button>
+              <Button variant="outline-secondary" disabled={busy !== null} onClick={() => setStopping(false)}>
+                {t("newsletter.cancel")}
+              </Button>
+            </div>
+          ) : (
+            <div className="d-flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                disabled={!ready || !weeklyChanged || busy !== null}
+                onClick={() =>
+                  run("save", async () => {
+                    const { draft: saved } = await saveWeeklyDraft(draft);
+                    setWeekly({ subject: saved.subject, body: saved.body });
+                    setNotice({ variant: "success", text: t("newsletter.weekly.saved") });
+                  })
+                }
+              >
+                {busy === "save" ? <Spinner animation="border" size="sm" /> : t("newsletter.weekly.save")}
+              </Button>
+              <Button variant="outline-danger" disabled={busy !== null} onClick={() => setStopping(true)}>
+                {t("newsletter.weekly.stop")}
+              </Button>
+            </div>
+          )}
+        </Alert>
+      )}
       {count === 0 && <Alert variant="info">{t("newsletter.noSubscribers")}</Alert>}
 
       <Card className="shadow-sm">
@@ -127,13 +198,15 @@ export default function AdminNewsletterPage() {
               >
                 {busy === "test" ? <Spinner animation="border" size="sm" /> : t("newsletter.sendTest")}
               </Button>
-              <Button
-                variant="primary"
-                disabled={!ready || busy !== null || !count}
-                onClick={() => setConfirming(true)}
-              >
-                {t("newsletter.send")}
-              </Button>
+              {!weekly && (
+                <Button
+                  variant="primary"
+                  disabled={!ready || busy !== null || !count}
+                  onClick={() => setConfirming(true)}
+                >
+                  {t("newsletter.send")}
+                </Button>
+              )}
             </div>
           </Form>
         </Card.Body>
