@@ -27,7 +27,9 @@ import {
  * split paragraphs, single newlines are line breaks, and http(s) URLs
  * become links. A line that starts with an icon tag ("[camera] Photos
  * work again.") is shown as one row with that icon in front, in the
- * homepage's round icon style; the email shows a matching emoji instead
+ * homepage's round icon style; a paragraph whose first line is tagged and
+ * the rest plain is a section of the weekly update -- icon, bold heading,
+ * the text below it. The email shows a matching emoji instead
  * (UPDATE_ICON_EMOJI in email.py -- keep the two lists in step). Built as React elements, never as HTML, so nothing in the
  * text can inject markup.
  */
@@ -104,6 +106,30 @@ export function renderUpdateBody(text: string): ReactNode[] {
               );
             })}
           </ul>
+        );
+      }
+      const [heading, ...rest] = items;
+      if (heading && rest.every((item) => item === null)) {
+        const [icon, title] = heading;
+        const IconComponent = UPDATE_ICONS[icon];
+        return (
+          <div key={p} className="update-section d-flex align-items-start gap-2 mb-3" dir="auto">
+            <span className="home-step-icon flex-shrink-0">
+              <IconComponent size={18} />
+            </span>
+            <div>
+              <strong>{linkify(title, `${p}-h`)}</strong>
+              {paragraph
+                .split("\n")
+                .slice(1)
+                .map((line, l) => (
+                  <Fragment key={l}>
+                    <br />
+                    {linkify(line, `${p}-${l}`)}
+                  </Fragment>
+                ))}
+            </div>
+          </div>
         );
       }
       return renderParagraph(paragraph, p);

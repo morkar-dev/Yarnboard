@@ -280,6 +280,18 @@ def test_icon_tags_become_emoji_in_the_email():
     assert rendered == "<p>📷 Photos from PDFs.<br>[unicorn] Stays as written.</p>"
 
 
+def test_a_section_heading_is_bold_in_the_email():
+    rendered = email_module.render_newsletter_body(
+        "Hi,\n\n[grid] Mark charts <b>\nTap a cell.\nSee https://www.yarnboard.net\n\n[unicorn] Plain\nline"
+    )
+    assert "<p>Hi,</p>" in rendered
+    assert (
+        "<p><strong>🧶 Mark charts &lt;b&gt;</strong><br>Tap a cell.<br>"
+        'See <a href="https://www.yarnboard.net">https://www.yarnboard.net</a></p>'
+    ) in rendered
+    assert "<p>[unicorn] Plain<br>line</p>" in rendered  # unknown tag: plain text
+
+
 def test_every_icon_the_page_draws_has_an_emoji():
     """The Updates page and the email must know the same icon tags."""
     import re
