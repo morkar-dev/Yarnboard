@@ -22,6 +22,12 @@ matching the old original against the new one:
     edited line keeps its old translation and a new one shows the
     original's text, and the translation is marked not reviewed.
 
+Lines left like that are "stale": SyncResult.stale lists where they are,
+and edit_pattern stores it (Pattern.translation_stale) so they can be
+translated later (retranslate below, POST /api/patterns/<id>/retranslate).
+A stale line stays stale through later edits -- moved along with its
+line -- until it's translated, or the editor corrects it themselves.
+
 A translated line always gets its original line's row-type marker, so a
 heading stays a heading in every language.
 """
@@ -58,16 +64,68 @@ def _lines(text: str | None) -> list[str]:
     return [line.strip() for line in (text or "").split("\n") if line.strip()]
 
 
+# Where a translated line is, for the stale list:
+#   ("title",), ("materials", i), ("abbreviations", i),
+#   ("heading", part), ("step", part, i)
+Location = tuple
+
+
+def stale_from_dict(stale: dict | None) -> set[Location]:
+    """Pattern.translation_stale[lang] as a set of locations."""
+    out: set[Location] = set()
+    if not isinstance(stale, dict):
+        return out
+    if stale.get("title"):
+        out.add(("title",))
+    for name in ("materials", "abbreviations"):
+        out.update((name, i) for i in stale.get(name) or [] if isinstance(i, int))
+    for part, marks in (stale.get("instructions") or {}).items():
+        if not isinstance(marks, dict):
+            continue
+        if marks.get("heading"):
+            out.add(("heading", part))
+        out.update(("step", part, i) for i in marks.get("steps") or [] if isinstance(i, int))
+    return out
+
+
+def stale_to_dict(locations: set[Location]) -> dict | None:
+    """The stored shape of `locations` (see Pattern.translation_stale), or
+    None when there's nothing left to translate."""
+    if not locations:
+        return None
+    out: dict = {}
+    instructions: dict = {}
+    for loc in locations:
+        kind = loc[0]
+        if kind == "title":
+            out["title"] = True
+        elif kind in ("materials", "abbreviations"):
+            out.setdefault(kind, []).append(loc[1])
+        elif kind == "heading":
+            instructions.setdefault(loc[1], {})["heading"] = True
+        elif kind == "step":
+            instructions.setdefault(loc[1], {}).setdefault("steps", []).append(loc[2])
+    for name in ("materials", "abbreviations"):
+        if name in out:
+            out[name].sort()
+    for marks in instructions.values():
+        if "steps" in marks:
+            marks["steps"].sort()
+    if instructions:
+        out["instructions"] = instructions
+    return out
+
+
 @dataclass
 class _Pending:
     """New or edited original lines waiting for a translation: each is
     (original text without its marker, a setter for the translated
-    text)."""
+    text, where the line is)."""
 
-    items: list[tuple[str, callable]] = field(default_factory=list)
+    items: list[tuple[str, callable, Location]] = field(default_factory=list)
 
-    def add(self, text: str, setter) -> None:
-        self.items.append((text, setter))
+    def add(self, text: str, setter, location: Location) -> None:
+        self.items.append((text, setter, location))
 
 
 @dataclass
@@ -81,6 +139,8 @@ class SyncResult:
     machine_lines: bool
     # True when translating changed lines failed and fallbacks were used.
     failed: bool
+    # Lines still needing a translation (see the module docstring).
+    stale: set = field(default_factory=set)
 
 
 def _align_lines(
@@ -89,6 +149,10 @@ def _align_lines(
     translated: list[str],
     pending: _Pending,
     edited: list[str] | None = None,
+    *,
+    where=lambda j: None,
+    old_stale: set[int] = frozenset(),
+    carried: set | None = None,
 ) -> list[str]:
     """The translation of `new`, built from `translated` (the translation
     of `old`, line for line). Lines that need translating are filled in
@@ -96,17 +160,32 @@ def _align_lines(
 
     `edited`, when given, is the translation as the editor just sent it
     (same shape as `translated`): a translated line the editor changed
-    themselves is kept as they wrote it rather than re-translated."""
+    themselves is kept as they wrote it rather than re-translated.
+
+    `where(j)` is new line j's location; `old_stale` the old lines that
+    were stale. A stale line kept as it was stays stale: its new location
+    is added to `carried`."""
     if len(translated) != len(old):
         # Doesn't mirror the old original (an older translation made
         # before materials were kept line for line): start over.
         translated = [None] * len(old)
         edited = None
+        old_stale = frozenset()
+    if carried is None:
+        carried = set()
 
     result: list[str] = [""] * len(new)
 
     def keep(j: int, text: str) -> None:
         result[j] = _with_marker(_split_marker(new[j])[0], text)
+
+    def keep_old(j: int, i: int) -> None:
+        """New line j takes old line i's translation -- and its staleness,
+        unless the editor just corrected that line themselves."""
+        keep(j, source(i))
+        corrected = edited is not None and edited[i] is not None and edited[i] != translated[i]
+        if i in old_stale and not corrected:
+            carried.add(where(j))
 
     def queue(j: int, fallback: str | None) -> None:
         marker, body = _split_marker(new[j])
@@ -117,7 +196,7 @@ def _align_lines(
         def setter(value: str) -> None:
             result[j] = _with_marker(marker, value)
 
-        pending.add(body, setter)
+        pending.add(body, setter, where(j))
 
     def source(i: int) -> str | None:
         """Old line i's translation -- as the editor sent it, if they did."""
@@ -140,7 +219,7 @@ def _align_lines(
         while candidates:
             i = candidates.pop(0)
             if source(i) is not None:
-                keep(j, source(i))
+                keep_old(j, i)
                 return True
         return False
 
@@ -150,7 +229,7 @@ def _align_lines(
         if op == "equal":
             for k in range(i2 - i1):
                 if source(i1 + k) is not None:
-                    keep(j1 + k, source(i1 + k))
+                    keep_old(j1 + k, i1 + k)
                 else:
                     queue(j1 + k, None)
             continue
@@ -190,6 +269,7 @@ def sync_translation(
     new: dict,
     current: dict,
     edited: dict | None = None,
+    stale: dict | None = None,
 ) -> SyncResult:
     """
     The translation into `lang` ("he" or "en") for the pattern's new
@@ -201,18 +281,24 @@ def sync_translation(
     instructions in the stored {part: {heading_<lang>, steps_<lang>}}
     shape). `edited` is the same as `current` but as the editor sent it,
     when they edited the translation in the same save -- their changes to
-    it win over re-translating.
+    it win over re-translating. `stale` is the translation's stored
+    stale lines (Pattern.translation_stale[lang]), carried over to where
+    those lines are now.
     """
     heading_key, steps_key = f"heading_{lang}", f"steps_{lang}"
     pending = _Pending()
     base = edited or current
+    old_stale = stale_from_dict(stale)
+    carried: set = set()
 
     # Title.
     holder = {"title": base.get("title")}
     user_edited_title = bool(edited) and edited.get("title") != current.get("title")
     if new.get("title") != old.get("title") and not user_edited_title:
         holder["title"] = current.get("title")
-        pending.add(new.get("title") or "", lambda value: holder.__setitem__("title", value))
+        pending.add(new.get("title") or "", lambda value: holder.__setitem__("title", value), ("title",))
+    elif ("title",) in old_stale and not user_edited_title:
+        carried.add(("title",))
 
     # Materials and abbreviations, line for line.
     text_fields = {}
@@ -227,6 +313,9 @@ def sync_translation(
             _lines(current.get(name)),
             pending,
             _lines(edited.get(name)) if edited else None,
+            where=lambda j, name=name: (name, j),
+            old_stale={loc[1] for loc in old_stale if loc[0] == name},
+            carried=carried,
         )
         text_fields[name] = aligned
 
@@ -253,6 +342,9 @@ def sync_translation(
                 translated_steps,
                 pending,
                 (edited_entry or {}).get(steps_key) if edited_entry else None,
+                where=lambda j, name=name: ("step", name, j),
+                old_stale={loc[2] for loc in old_stale if loc[0] == "step" and loc[1] == source},
+                carried=carried,
             ),
         }
         if source != name or not new_entry[heading_key]:
@@ -263,19 +355,23 @@ def sync_translation(
             def set_heading(value, entry=new_entry):
                 entry[heading_key] = value
 
-            pending.add(name, set_heading)
+            pending.add(name, set_heading, ("heading", name))
+        elif ("heading", source) in old_stale and not (
+            edited_entry and entry and edited_entry.get(heading_key) != entry.get(heading_key)
+        ):
+            carried.add(("heading", name))
         instructions[name] = new_entry
 
     failed = False
     if pending.items:
-        texts = [text for text, _ in pending.items]
+        texts = [text for text, _, _ in pending.items]
         try:
             translated = translation.translate_lines(texts, lang)
         except translation.TranslationError as exc:
             logger.warning("Couldn't translate %d edited lines into %s: %s", len(texts), lang, exc)
             failed = True
         else:
-            for (_, setter), value in zip(pending.items, translated):
+            for (_, setter, _), value in zip(pending.items, translated):
                 setter(value)
 
     # _align_lines' queued setters write into lists it already returned,
@@ -291,4 +387,106 @@ def sync_translation(
         instructions=instructions,
         machine_lines=bool(pending.items),
         failed=failed,
+        stale=carried | ({loc for _, _, loc in pending.items} if failed else set()),
     )
+
+
+def _text_at(content: dict, loc: Location, lang: str):
+    """The line at `loc` in `content` (an original, or a translation in
+    the stored shape), or None if it isn't there."""
+    kind = loc[0]
+    if kind == "title":
+        return content.get("title")
+    if kind in ("materials", "abbreviations"):
+        lines = _lines(content.get(kind))
+        return lines[loc[1]] if 0 <= loc[1] < len(lines) else None
+    parts = content.get("instructions") or {}
+    if kind == "heading":
+        entry = parts.get(loc[1])
+        if entry is None:
+            return None
+        # An original's heading is the part name itself.
+        return entry.get(f"heading_{lang}") if isinstance(entry, dict) else loc[1]
+    entry = parts.get(loc[1])
+    steps = entry.get(f"steps_{lang}") if isinstance(entry, dict) else entry
+    steps = steps or []
+    return steps[loc[2]] if 0 <= loc[2] < len(steps) else None
+
+
+def drop_corrected(stale: dict | None, current: dict, edited: dict, lang: str) -> dict | None:
+    """The stale lines left after the editor saved `edited` over `current`
+    (both the same shape): a line they changed themselves is done."""
+    return stale_to_dict({
+        loc for loc in stale_from_dict(stale)
+        if _text_at(edited, loc, lang) == _text_at(current, loc, lang)
+    })
+
+
+def retranslate(
+    lang: str,
+    original: dict,
+    current: dict,
+    stale: dict | None,
+    parts: list[str] = (),
+    fields: list[str] = (),
+) -> tuple[dict, dict | None, int]:
+    """
+    Translate again, in one AI call, the translation's stale lines plus
+    every line of the named `parts` (heading and steps) and `fields`
+    ("title", "materials", "abbreviations"). `original` and `current`
+    are the pattern's original and its translation into `lang`, shaped
+    as in sync_translation.
+
+    Returns (the new translation, the stale lines left -- none: every
+    stale line is translated or gone from the original -- and how many
+    lines were translated). Raises translation.TranslationError if the AI
+    doesn't answer -- nothing changes then.
+    """
+    heading_key, steps_key = f"heading_{lang}", f"steps_{lang}"
+    wanted = set(stale_from_dict(stale))
+    original_parts = original.get("instructions") or {}
+    for part in parts:
+        if part in original_parts:
+            wanted.add(("heading", part))
+            wanted.update(("step", part, i) for i in range(len(original_parts[part])))
+    for name in fields:
+        if name == "title":
+            wanted.add(("title",))
+        elif name in ("materials", "abbreviations"):
+            wanted.update((name, i) for i in range(len(_lines(original.get(name)))))
+
+    # Only lines that are still there in the original and the translation.
+    todo = sorted(
+        (loc for loc in wanted
+         if _text_at(original, loc, lang) is not None and _text_at(current, loc, lang) is not None),
+        key=repr,
+    )
+    result = {
+        "title": current.get("title"),
+        "materials": _lines(current.get("materials")),
+        "abbreviations": _lines(current.get("abbreviations")),
+        "instructions": {
+            part: {heading_key: entry.get(heading_key), steps_key: list(entry.get(steps_key) or [])}
+            for part, entry in (current.get("instructions") or {}).items()
+        },
+    }
+    if todo:
+        texts = [_split_marker(_text_at(original, loc, lang))[1] for loc in todo]
+        translated = translation.translate_lines(texts, lang)
+        for loc, value in zip(todo, translated):
+            kind = loc[0]
+            if kind == "title":
+                result["title"] = value
+            elif kind in ("materials", "abbreviations"):
+                marker = _split_marker(_lines(original.get(kind))[loc[1]])[0]
+                result[kind][loc[1]] = _with_marker(marker, value)
+            elif kind == "heading":
+                result["instructions"][loc[1]][heading_key] = value
+            else:
+                marker = _split_marker(original_parts[loc[1]][loc[2]])[0]
+                result["instructions"][loc[1]][steps_key][loc[2]] = _with_marker(marker, value)
+
+    for name in ("materials", "abbreviations"):
+        result[name] = "\n".join(result[name]) if result[name] else current.get(name)
+    # Stale lines that are gone from the original aren't left to do either.
+    return result, None, len(todo)

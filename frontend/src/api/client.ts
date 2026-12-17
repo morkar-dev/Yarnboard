@@ -424,6 +424,22 @@ export function translatePatternToEnglish(patternId: number) {
   );
 }
 
+/** Translate again just some lines of a pattern's translation into
+ * `lang`: the lines an edit left untranslated (translations[lang].stale),
+ * plus every line of the named instruction `parts` (by their original
+ * names) and `fields`. The rest of the translation stays as it is. Slow
+ * (a real LLM call); needs edit rights. */
+export function retranslatePattern(
+  patternId: number,
+  lang: "he" | "en",
+  options: { parts?: string[]; fields?: ("title" | "materials" | "abbreviations")[] } = {},
+) {
+  return request<{ message: string; translated: number; pattern: Pattern }>(
+    `/api/patterns/${patternId}/retranslate`,
+    { method: "POST", body: JSON.stringify({ lang, ...options }) },
+  );
+}
+
 /** Patterns the current user has stale (now-outdated) checklist progress
  * on -- drives the in-app "this pattern changed" banner. */
 export function fetchNotifications() {

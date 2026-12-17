@@ -224,6 +224,16 @@ class Pattern(db.Model):
     instructions_en = db.Column(db.JSON, nullable=True)
     translation_en_reviewed = db.Column(db.Boolean, nullable=False, default=False)
 
+    # Lines of each translation that still need translating: the original
+    # was edited and the AI couldn't translate the new or changed lines
+    # (translation_sync keeps the old translation or the original's text
+    # there meanwhile). {"he": {...}, "en": {...}}, each in the shape
+    # translation_sync.stale_to_dict makes -- "title": true, "materials":
+    # [line index, ...], "abbreviations": [...], "instructions": {part:
+    # {"heading": true, "steps": [step index, ...]}} -- with only what's
+    # left to do. POST /api/patterns/<id>/retranslate clears it.
+    translation_stale = db.Column(db.JSON, nullable=True)
+
     uploader_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -375,6 +385,7 @@ class Pattern(db.Model):
                     "abbreviations": self.abbreviations_he,
                     "instructions": self.instructions_he,
                     "reviewed": self.translation_reviewed,
+                    "stale": (self.translation_stale or {}).get("he"),
                 } if self.title_he else None,
                 "en": {
                     "title": self.title_en,
@@ -382,6 +393,7 @@ class Pattern(db.Model):
                     "abbreviations": self.abbreviations_en,
                     "instructions": self.instructions_en,
                     "reviewed": self.translation_en_reviewed,
+                    "stale": (self.translation_stale or {}).get("en"),
                 } if self.title_en else None,
             },
             "difficulty": self.difficulty,

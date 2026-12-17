@@ -379,6 +379,22 @@ def create_app(config_overrides: dict | None = None):
             db.session.commit()
         print(f"Pattern tag columns added: {', '.join(added)}." if added else "Pattern tag columns already exist.")
 
+    @app.cli.command("add-translation-stale-column")
+    def add_translation_stale_column():
+        """`flask --app wsgi add-translation-stale-column` -- one-off,
+        idempotent ALTER TABLE adding Pattern.translation_stale (nullable
+        JSON: which translated lines still need translating after an
+        edit). Checks first, like add-pattern-tag-columns, so it also
+        works on local SQLite."""
+        with app.app_context():
+            existing = {c["name"] for c in db.inspect(db.engine).get_columns("pattern")}
+            if "translation_stale" in existing:
+                print("Translation stale column already exists.")
+                return
+            db.session.execute(db.text("ALTER TABLE pattern ADD COLUMN translation_stale JSON"))
+            db.session.commit()
+        print("Translation stale column added.")
+
     @app.cli.command("seed-e2e")
     def seed_e2e():
         """`flask --app wsgi seed-e2e` -- wipe and recreate the database
