@@ -78,22 +78,36 @@ def test_the_weekly_routes_need_the_right_token(client, token, headers):
 
 # --- Drafting -------------------------------------------------------------------
 
-def test_the_draft_has_a_dated_title_and_english_then_hebrew_icon_lines(client, token, monkeypatch):
+def test_the_draft_is_a_letter_with_a_section_per_change_in_english_then_hebrew(client, token, monkeypatch):
     prompts = _answer(monkeypatch, {
         "title": "Icons on the Updates page",
-        "items_en": [{"icon": "bell", "text": "Updates now show icons."}, {"icon": "unicorn", "text": "Something else."}],
-        "items_he": [{"icon": "bell", "text": "בעדכונים יש עכשיו אייקונים."}, {"icon": "unicorn", "text": "משהו אחר."}],
+        "items_en": [
+            {"icon": "bell", "heading": "Icons in updates.", "text": "Updates now show icons."},
+            {"icon": "unicorn", "heading": "", "text": "Something else."},
+        ],
+        "items_he": [
+            {"icon": "bell", "heading": "אייקונים בעדכונים", "text": "בעדכונים יש עכשיו אייקונים."},
+            {"icon": "unicorn", "heading": "", "text": "משהו אחר."},
+        ],
     })
 
     resp = client.post("/api/newsletter/weekly/draft", json=CHANGES, headers=AUTH)
 
     assert resp.status_code == 200
     draft = resp.get_json()["draft"]
-    assert draft["subject"] == f"{datetime.now(timezone.utc).strftime('%d/%m/%y')} · Icons on the Updates page"
-    # unknown icons fall back to a known one, so the page still draws every row
+    assert draft["subject"] == "What's new on Yarnboard: Icons on the Updates page 🧶"
+    # unknown icons fall back to a known one, so every section gets its icon;
+    # a heading's full stop is dropped; no heading leaves a one-line section
     assert draft["body"] == (
-        "[bell] Updates now show icons.\n[note] Something else.\n\n"
-        "[bell] בעדכונים יש עכשיו אייקונים.\n[note] משהו אחר."
+        "Hi lovely crafters,\n\nHere's what's new on Yarnboard this week:\n\n"
+        "[bell] Icons in updates\nUpdates now show icons.\n\n"
+        "[note] Something else.\n\n"
+        "Is there something you'd like to see on the site? I'd love to hear from you, just write to me 💛\n\n"
+        "היי סורגות יקרות,\n\nהנה מה שנוסף ל-Yarnboard השבוע:\n\n"
+        "[bell] אייקונים בעדכונים\nבעדכונים יש עכשיו אייקונים.\n\n"
+        "[note] משהו אחר.\n\n"
+        "יש משהו שהייתן רוצות לראות באתר? אשמח לשמוע, פשוט תכתבו לי 💛\n\n"
+        "מור / Mor\nyarnboard.net"
     )
     assert "Show icon rows in updates" in prompts[0]
     assert NewsletterIssue.query.count() == 0  # drafting saves nothing
@@ -125,14 +139,32 @@ def test_changes_must_be_a_list(client, token):
     assert resp.status_code == 400
 
 
-def test_at_most_six_lines(monkeypatch):
+def test_changes_marked_internal_get_no_section_whether_numbered_as_numbers_or_text(monkeypatch):
+    _answer(monkeypatch, {
+        "internal": [2, "3."],
+        "title": "Charts",
+        "items_en": [
+            {"change": 1, "icon": "grid", "heading": "Mark charts", "text": "Tap to mark."},
+            {"change": 2, "icon": "bell", "heading": "Review email", "text": "Admins get a draft."},
+            {"change": "3", "icon": "wrench", "heading": "CI", "text": "Faster tests."},
+        ],
+        "items_he": [],
+    })
+    body = weekly.draft_weekly_update(CHANGES["changes"])["body"]
+    assert "Mark charts" in body
+    assert "Review email" not in body and "CI" not in body
+
+
+def test_at_most_six_sections(monkeypatch):
     _answer(monkeypatch, {
         "title": "Lots",
-        "items_en": [{"icon": "bell", "text": f"Change {i}."} for i in range(9)],
+        "items_en": [{"icon": "bell", "heading": f"Change {i}", "text": "Better."} for i in range(9)],
         "items_he": [],
     })
     draft = weekly.draft_weekly_update(CHANGES["changes"])
-    assert draft["body"].count("\n") == weekly.MAX_ITEMS - 1
+    assert draft["body"].count("[bell] Change") == weekly.MAX_ITEMS
+    assert "Change 6" not in draft["body"]
+    assert "היי" not in draft["body"]  # no Hebrew items, no Hebrew letter
 
 
 # --- Review, then send -----------------------------------------------------------
