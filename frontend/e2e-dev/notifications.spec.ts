@@ -28,7 +28,7 @@ test.describe("a real in-app notification from a pattern share", () => {
   test.use({ storageState: "e2e-dev/.auth/bob.json" });
 
   test("shows an unread badge, opens to the right pattern, and clears on click", async ({ page }) => {
-    await page.goto("/community");
+    await page.goto("/patterns");
 
     const bell = page.getByRole("button", { name: "Notifications" });
     await expect(bell).toContainText("1");

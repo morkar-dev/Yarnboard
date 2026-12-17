@@ -84,6 +84,22 @@ class User(db.Model):
         return f"<User {self.username}>"
 
 
+# The allowed values for each pattern tag (Pattern.difficulty/craft/
+# category), in display order. The frontend has its own labels for these
+# keys (patternTags.* in the i18n files); keep the two in step.
+# Longest book name Pattern.book accepts.
+BOOK_MAX_CHARS = 200
+
+PATTERN_TAGS: dict[str, tuple[str, ...]] = {
+    "difficulty": ("beginner", "easy", "intermediate", "advanced"),
+    "craft": ("crochet", "knitting", "tunisian", "other"),
+    "category": (
+        "clothing", "headwear", "accessories", "amigurumi",
+        "blankets", "home", "bags", "baby", "other",
+    ),
+}
+
+
 class Pattern(db.Model):
     """
     A single pattern, scraped (with human review) from a source webpage.
@@ -112,6 +128,15 @@ class Pattern(db.Model):
     # Attribution to the *original* creator/site, as distinct from the
     # Yarnboard user who uploaded it (see `uploader` backref below).
     author = db.Column(db.String(100), nullable=True)
+
+    # Simple tags for browsing (see PATTERN_TAGS): one value each, or
+    # None when the uploader hasn't said.
+    difficulty = db.Column(db.String(20), nullable=True)
+    craft = db.Column(db.String(20), nullable=True)
+    category = db.Column(db.String(30), nullable=True)
+    # The book a pattern comes from, as free text ("Knitting Without
+    # Tears"), or None. Works as a tag too: the Patterns page filters by it.
+    book = db.Column(db.String(BOOK_MAX_CHARS), nullable=True)
     source_site_name = db.Column(db.String(200), nullable=True)
     source_domain = db.Column(db.String(200), nullable=True)
 
@@ -198,6 +223,16 @@ class Pattern(db.Model):
     abbreviations_en = db.Column(db.Text, nullable=True)
     instructions_en = db.Column(db.JSON, nullable=True)
     translation_en_reviewed = db.Column(db.Boolean, nullable=False, default=False)
+
+    # Lines of each translation that still need translating: the original
+    # was edited and the AI couldn't translate the new or changed lines
+    # (translation_sync keeps the old translation or the original's text
+    # there meanwhile). {"he": {...}, "en": {...}}, each in the shape
+    # translation_sync.stale_to_dict makes -- "title": true, "materials":
+    # [line index, ...], "abbreviations": [...], "instructions": {part:
+    # {"heading": true, "steps": [step index, ...]}} -- with only what's
+    # left to do. POST /api/patterns/<id>/retranslate clears it.
+    translation_stale = db.Column(db.JSON, nullable=True)
 
     uploader_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
@@ -350,6 +385,7 @@ class Pattern(db.Model):
                     "abbreviations": self.abbreviations_he,
                     "instructions": self.instructions_he,
                     "reviewed": self.translation_reviewed,
+                    "stale": (self.translation_stale or {}).get("he"),
                 } if self.title_he else None,
                 "en": {
                     "title": self.title_en,
@@ -357,8 +393,13 @@ class Pattern(db.Model):
                     "abbreviations": self.abbreviations_en,
                     "instructions": self.instructions_en,
                     "reviewed": self.translation_en_reviewed,
+                    "stale": (self.translation_stale or {}).get("en"),
                 } if self.title_en else None,
             },
+            "difficulty": self.difficulty,
+            "craft": self.craft,
+            "category": self.category,
+            "book": self.book,
             "uploader": self.uploader.username if self.uploader else "Unknown",
             "uploader_id": self.uploader_id,
             "is_public": self.is_public,
@@ -622,4 +663,30 @@ class NewsletterIssue(db.Model):
             "subject": self.subject,
             "body": self.body,
             "sent_at": self.sent_at.isoformat() if self.sent_at else None,
+        }
+
+
+class WeeklyNewsletterDraft(db.Model):
+    """
+    This week's update, drafted on Sunday morning by the weekly job and
+    held here until it goes out at noon (see newsletter/routes.py). The
+    draft is emailed for review first; an admin can change it or stop it
+    from the admin newsletter page until then. At most one row: a new
+    draft replaces the old one, and sending or stopping it deletes it.
+    """
+
+    __tablename__ = "weekly_newsletter_draft"
+
+    id = db.Column(db.Integer, primary_key=True)
+    subject = db.Column(db.String(150), nullable=False)
+    body = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    updated_at = db.Column(db.DateTime, nullable=True)
+
+    def to_dict(self):
+        return {
+            "subject": self.subject,
+            "body": self.body,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

@@ -36,8 +36,22 @@ describe("renderUpdateBody", () => {
     expect(container.innerHTML).not.toContain("[camera]");
   });
 
+  it("shows a tagged heading with plain lines below as a section", () => {
+    const { container } = render(
+      <div>{renderUpdateBody("[grid] Mark your place on charts\nTap or drag to mark cells.\nIt's saved.")}</div>,
+    );
+    const section = container.querySelector(".update-section")!;
+    expect(section.querySelector(".home-step-icon svg")).not.toBeNull();
+    expect(section.querySelector("strong")!.textContent).toBe("Mark your place on charts");
+    expect(section.textContent).toContain("Tap or drag to mark cells.It's saved.");
+    expect(container.innerHTML).not.toContain("[grid]");
+  });
+
   it("leaves unknown tags, and paragraphs that mix tagged and plain lines, as text", () => {
     expect(html("[unicorn] Not an icon.")).toBe('<p dir="auto">[unicorn] Not an icon.</p>');
-    expect(html("[camera] Tagged\nplain")).toBe('<p dir="auto">[camera] Tagged<br>plain</p>');
+    expect(html("[unicorn] Heading\nplain")).toBe('<p dir="auto">[unicorn] Heading<br>plain</p>');
+    expect(html("[camera] Tagged\nplain\n[globe] Tagged")).toBe(
+      '<p dir="auto">[camera] Tagged<br>plain<br>[globe] Tagged</p>',
+    );
   });
 });

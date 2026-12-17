@@ -13,13 +13,13 @@ export default function NavBar() {
   const { t, i18n } = useTranslation();
   // The home page is every visitor's first stop, logged in or not (see
   // HomePage.tsx) -- force the collapsible mobile nav open there instead
-  // of hiding the Community/Login/Sign up links behind a hamburger tap,
+  // of hiding the Patterns/Login/Sign up links behind a hamburger tap,
   // since the whole point of that page is to get a new visitor oriented.
   const isHomePage = useLocation().pathname === "/";
 
   async function handleLogout() {
     await logout();
-    navigate("/community");
+    navigate("/patterns");
   }
 
   /** Only two languages exist (see i18n/index.ts's SUPPORTED_LANGUAGES),
@@ -53,8 +53,11 @@ export default function NavBar() {
         {!isHomePage && <Navbar.Toggle aria-controls="main-nav" />}
         <Navbar.Collapse id="main-nav">
           <Nav className="me-auto">
-            <Nav.Link as={Link} to="/community">
-              {t("nav.community")}
+            <Nav.Link as={Link} to="/" active={isHomePage}>
+              {t("nav.home")}
+            </Nav.Link>
+            <Nav.Link as={Link} to="/patterns">
+              {t("nav.patterns")}
             </Nav.Link>
             <Nav.Link as={Link} to="/submit">
               {t("nav.submit")}
@@ -63,20 +66,9 @@ export default function NavBar() {
               {t("nav.updates")}
             </Nav.Link>
             {user && (
-              <>
-                <Nav.Link as={Link} to="/mine">
-                  {t("nav.myUploads")}
-                </Nav.Link>
-                <Nav.Link as={Link} to="/saved">
-                  {t("nav.mySaved")}
-                </Nav.Link>
-                <Nav.Link as={Link} to="/shared-with-me">
-                  {t("nav.sharedWithMe")}
-                </Nav.Link>
-                <Nav.Link as={Link} to="/stitch-fiddle">
-                  {t("nav.stitchFiddle")}
-                </Nav.Link>
-              </>
+              <Nav.Link as={Link} to="/stitch-fiddle">
+                {t("nav.stitchFiddle")}
+              </Nav.Link>
             )}
           </Nav>
           <NavSearch />

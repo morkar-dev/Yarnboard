@@ -269,6 +269,16 @@ logged. Unsubscribe links are signed with `SECRET_KEY`, so rotating it
 invalidates links in emails already sent (people can still turn it off in
 settings).
 
+**Weekly update.** `.github/workflows/weekly-newsletter.yml` runs every
+Sunday. At 09:00 (Israel time) the site's AI drafts an update from the pull
+requests that reached `main` that week; it's held on the site and emailed,
+marked `[Draft]`, to `NEWSLETTER_REVIEW_EMAIL` (every admin when unset).
+Until 12:00 an admin can change it or stop it on the newsletter page. At
+12:00 whatever is waiting goes to every subscriber and onto the Updates
+page. Both runs need `NEWSLETTER_CRON_TOKEN` on the server and as a
+repository secret. The held draft lives in the `weekly_newsletter_draft`
+table: run `flask --app wsgi init-db` once on an existing database to add it.
+
 ## GitLab CI
 
 The repository lives on GitHub (`morkar-dev/Yarnboard`); `.github/workflows/`
@@ -377,6 +387,15 @@ frontend/backend services) -- Flask serves the built React app itself.
    see the command's docstring), and if it predates edit-level sharing and
    per-user notification settings, also run
    `DATABASE_URL=<neon-connection-string> flask --app wsgi add-sharing-and-notification-columns`.
+   For pattern tags (difficulty, craft, type, book), run
+   `DATABASE_URL=<neon-connection-string> flask --app wsgi add-pattern-tag-columns` --
+   this one also works on a local SQLite database, so there's no need to
+   recreate it. Re-run it when a new tag column is added.
+   For remembering translated lines an edit couldn't translate (the
+   Retranslate menu on a pattern's page), run
+   `DATABASE_URL=<neon-connection-string> flask --app wsgi add-translation-stale-column`
+   -- before the backend that uses it is deployed; it works on local
+   SQLite too.
 5. Grant yourself edit-any-pattern rights once:
    `DATABASE_URL=<neon-connection-string> flask --app wsgi make-admin you@example.com`.
 

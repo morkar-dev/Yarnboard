@@ -10,11 +10,9 @@
   },
   "nav": {
     "brand": "Yarnboard",
-    "community": "Community",
+    "home": "Home",
+    "patterns": "Patterns",
     "submit": "Submit a Pattern",
-    "myUploads": "My Uploads",
-    "mySaved": "My Saved",
-    "sharedWithMe": "Shared with Me",
     "stitchFiddle": "Stitch Fiddle",
     "notificationSettings": "Notification settings",
     "greeting": "Hi, {{username}}",
@@ -90,9 +88,64 @@
       "backToLogin": "Back to login"
     }
   },
-  "community": {
-    "title": "Community Patterns",
+  "patterns": {
+    "title": "Patterns",
+    "filterLabel": "Show",
+    "all": "All",
+    "public": "Community",
+    "mine": "My uploads",
+    "shared": "Shared with me",
+    "saved": "Saved",
     "empty": "No patterns have been published yet.",
+    "emptyFiltered": "Nothing here yet.",
+    "submitOne": "Submit a pattern",
+    "sort": {
+      "label": "Sort by",
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "title": "Title (A-Z)",
+      "difficulty": "Easiest first"
+    },
+    "clearFilters": "Clear filters"
+  },
+  "patternTags": {
+    "label": "Tags",
+    "hint": "Optional - helps people find this pattern.",
+    "notSet": "Not set",
+    "any": "Any",
+    "difficulty": {
+      "label": "Difficulty",
+      "beginner": "Beginner",
+      "easy": "Easy",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "craft": {
+      "label": "Craft",
+      "crochet": "Crochet",
+      "knitting": "Knitting",
+      "tunisian": "Tunisian crochet",
+      "other": "Other craft"
+    },
+    "category": {
+      "label": "Type",
+      "clothing": "Clothing",
+      "headwear": "Headwear",
+      "accessories": "Accessories",
+      "amigurumi": "Amigurumi & toys",
+      "blankets": "Blankets",
+      "home": "Home decor",
+      "bags": "Bags",
+      "baby": "Baby",
+      "other": "Other"
+    },
+    "book": {
+      "label": "Book",
+      "placeholder": "The book this pattern is from, if any",
+      "allFrom": "All patterns from {{book}}"
+    }
+  },
+  "community": {
     "guestNotice": "Browsing as a guest - you can view every pattern and check off steps as you go. Want to save patterns or upload your own?",
     "guestNoticeUploadLink": "See how uploading works",
     "guestNoticeSignupLink": "sign up",
@@ -100,20 +153,7 @@
     "searchResults_other": "{{count}} patterns matching \"{{query}}\".",
     "clearSearch": "Clear search"
   },
-  "myUploads": {
-    "title": "My Uploads",
-    "empty": "You haven't submitted any patterns yet.",
-    "submitOne": "Submit one"
-  },
-  "mySaved": {
-    "title": "My Saved Patterns",
-    "empty": "You haven't saved any patterns yet. Browse the",
-    "communityPage": "Community",
-    "emptyTail": "page to find some."
-  },
   "sharedWithMe": {
-    "title": "Shared with Me",
-    "empty": "Nobody has shared a pattern with you yet.",
     "alreadySharedWarning": "Someone already shared a pattern from this URL with you. You can view that one instead, or continue and save your own copy."
   },
   "notifications": {
@@ -166,7 +206,7 @@
     "guestPromptSignup": "sign up",
     "guestPromptTail": "to actually submit a pattern - uploads are tied to an account so you can edit them later.",
     "alreadyHaveIntro": "Already have this pattern saved? Check the",
-    "communityPage": "Community",
+    "communityPage": "Patterns",
     "alreadyHaveTail": "page first - Yarnboard avoids storing the same source URL twice.",
     "fetchFailedTitle": "That link didn't work",
     "whyBlocked": "Site blocks it",
@@ -255,7 +295,9 @@
   "patternCard": {
     "save": "Save",
     "removeSaved": "Remove from Saved",
-    "private": "Private"
+    "private": "Private",
+    "public": "Public",
+    "sharedWithYou": "Shared with you"
   },
   "visibility": {
     "public": "Public",
@@ -345,7 +387,8 @@
     "translationPartHeadingAria": "Translated heading of part \"{{part}}\"",
     "translationStepAria": "Translation of step {{number}} of \"{{part}}\"",
     "translationInstructionsHeading": "Instructions",
-    "translationReviewedNotice": "Marking these fields as saved also marks the translation as reviewed."
+    "translationReviewedNotice": "Marking these fields as saved also marks the translation as reviewed.",
+    "translationFollowsNotice": "You changed the original, so the translation will be updated to match when you save: removed lines are dropped, moved lines and lines that became headings or notes keep their translation, and new or changed lines are translated automatically. Corrections you make below are kept."
   },
   "stitchFiddle": {
     "title": "Stitch Fiddle Charts",
@@ -409,7 +452,8 @@
     "no_subscribers": "Nobody has turned on product updates yet.",
     "newsletter_send_failed": "Sending failed. Check the server log before trying again, so nobody gets it twice.",
     "invalid_unsubscribe_token": "This unsubscribe link isn't valid. Log in and turn off product updates in Notification settings.",
-    "forbidden": "You don't have permission to do that."
+    "forbidden": "You don't have permission to do that.",
+    "no_translation": "This pattern has no translation in that language."
   },
   "unsubscribe": {
     "title": "Unsubscribe",
@@ -440,7 +484,17 @@
     "sent_other": "Sent to {{count}} subscribers.",
     "noSubscribers": "Nobody has turned on product updates yet, so there's no one to send to.",
     "failed": "That didn't work. Try again in a moment.",
-    "adminOnly": "Only admins can send newsletters."
+    "adminOnly": "Only admins can send newsletters.",
+    "weekly": {
+      "title": "This week's update is waiting for review",
+      "help": "It was drafted this morning and goes out to every subscriber at 12:00 (Israel time). It's loaded below: change it and save, or stop it.",
+      "save": "Save changes",
+      "saved": "Saved. This version goes out at 12:00.",
+      "stop": "Don't send it",
+      "stopConfirm": "Stop this week's update? Nothing will go out today.",
+      "stopYes": "Yes, stop it",
+      "stopped": "Stopped. Nothing goes out this week."
+    }
   },
   "updates": {
     "title": "What's new",
@@ -449,5 +503,21 @@
     "subscribe": "Want these by email?",
     "subscribeLink": "Turn on product updates",
     "failed": "Couldn't load the updates. Try again in a moment."
+  },
+  "retranslate": {
+    "menu": "Retranslate...",
+    "staleNotice_one": "{{count}} line wasn't translated when the pattern was last edited.",
+    "staleNotice_other": "{{count}} lines weren't translated when the pattern was last edited.",
+    "translateStale": "Translate them now",
+    "field": {
+      "title": "The title",
+      "materials": "Materials",
+      "abbreviations": "Abbreviations"
+    },
+    "part": "Part: {{name}}",
+    "done_one": "Translated {{count}} line.",
+    "done_other": "Translated {{count}} lines.",
+    "done_zero": "Nothing needed translating.",
+    "failed": "Could not translate these lines."
   }
 }

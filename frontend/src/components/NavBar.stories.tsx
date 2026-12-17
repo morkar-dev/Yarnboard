@@ -16,7 +16,7 @@ type Story = StoryObj<typeof meta>;
 export const Guest: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole("link", { name: t("nav.login") })).toBeInTheDocument();
-    await expect(canvas.queryByRole("link", { name: t("nav.myUploads") })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("link", { name: t("nav.stitchFiddle") })).not.toBeInTheDocument();
   },
 };
 
@@ -24,7 +24,7 @@ export const LoggedIn: Story = {
   parameters: { msw: { handlers: { auth: loggedIn, inbox: inboxWith(fixtures.inbox) } } },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(t("nav.greeting", { username: "jane" }))).toBeInTheDocument();
-    await expect(canvas.getByRole("link", { name: t("nav.myUploads") })).toBeInTheDocument();
+    await expect(canvas.getByRole("link", { name: t("nav.stitchFiddle") })).toBeInTheDocument();
     await expect(canvas.queryByRole("link", { name: t("nav.login") })).not.toBeInTheDocument();
   },
 };
@@ -38,6 +38,6 @@ export const MobileCollapsed: Story = {
   play: async ({ canvas, userEvent }) => {
     const toggle = canvas.getByRole("button", { name: /toggle navigation/i });
     await userEvent.click(toggle);
-    await expect(await canvas.findByRole("link", { name: t("nav.community") })).toBeVisible();
+    await expect(await canvas.findByRole("link", { name: t("nav.patterns") })).toBeVisible();
   },
 };

@@ -251,6 +251,39 @@ export function unsavePattern(patternId: number) {
   });
 }
 
+/** Every pattern this viewer can open -- public ones plus, when logged
+ * in, their own uploads and patterns shared with them -- each with
+ * `access` and `is_saved`, searched, filtered by tag and sorted as
+ * `options` says. See GET /api/patterns/library. */
+export function fetchLibrary(options: LibraryOptions = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(options)) {
+    const v = value?.trim();
+    if (v) params.set(key, v);
+  }
+  const search = params.toString();
+  return request<Pattern[]>(`/api/patterns/library${search ? `?${search}` : ""}`);
+}
+
+/** GET /api/patterns/library's query: a search, one value per tag (see
+ * utils/patternTags.ts), a book, and a sort. Empty values are left out. */
+export interface LibraryOptions {
+  q?: string;
+  difficulty?: string;
+  craft?: string;
+  category?: string;
+  /** Exact book name, as fetchLibraryBooks lists it. */
+  book?: string;
+  sort?: string;
+}
+
+/** The books that patterns in this visitor's library come from, A-Z --
+ * the choices for the Patterns page's book filter and the review form's
+ * book suggestions. See GET /api/patterns/library/books. */
+export function fetchLibraryBooks() {
+  return request<string[]>("/api/patterns/library/books");
+}
+
 /** `query` (optional) narrows to patterns whose title -- in any language
  * -- or author contains it; see GET /api/patterns/community. */
 export function fetchCommunityPatterns(query?: string) {
@@ -388,6 +421,22 @@ export function translatePatternToEnglish(patternId: number) {
   return request<{ message: string; pattern: Pattern }>(
     `/api/patterns/${patternId}/translate-to-english`,
     { method: "POST" },
+  );
+}
+
+/** Translate again just some lines of a pattern's translation into
+ * `lang`: the lines an edit left untranslated (translations[lang].stale),
+ * plus every line of the named instruction `parts` (by their original
+ * names) and `fields`. The rest of the translation stays as it is. Slow
+ * (a real LLM call); needs edit rights. */
+export function retranslatePattern(
+  patternId: number,
+  lang: "he" | "en",
+  options: { parts?: string[]; fields?: ("title" | "materials" | "abbreviations")[] } = {},
+) {
+  return request<{ message: string; translated: number; pattern: Pattern }>(
+    `/api/patterns/${patternId}/retranslate`,
+    { method: "POST", body: JSON.stringify({ lang, ...options }) },
   );
 }
 
@@ -567,4 +616,28 @@ export function sendNewsletter(draft: NewsletterDraft, expectedCount: number) {
     method: "POST",
     body: JSON.stringify({ ...draft, expected_count: expectedCount }),
   });
+}
+
+/** This week's drafted update, held until it's sent at noon on Sunday. */
+export interface WeeklyNewsletterDraft extends NewsletterDraft {
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/** Admin only: the update waiting to go out at noon, or null. */
+export function fetchWeeklyDraft() {
+  return request<{ draft: WeeklyNewsletterDraft | null }>("/api/admin/newsletter/weekly-draft");
+}
+
+/** Admin only: change the waiting update before it goes out. */
+export function saveWeeklyDraft(draft: NewsletterDraft) {
+  return request<{ draft: WeeklyNewsletterDraft }>("/api/admin/newsletter/weekly-draft", {
+    method: "PUT",
+    body: JSON.stringify(draft),
+  });
+}
+
+/** Admin only: stop the waiting update, so nothing goes out this week. */
+export function cancelWeeklyDraft() {
+  return request<{ cancelled: boolean }>("/api/admin/newsletter/weekly-draft", { method: "DELETE" });
 }

@@ -174,7 +174,14 @@ export const saveEditFails = [
   ),
 ];
 
+/** GET /api/patterns/library/books -- the review form's book suggestions
+ * and the Patterns page's book filter. */
+export const libraryBooksAre = (books: string[]) => [
+  http.get(api("/patterns/library/books"), () => HttpResponse.json(books)),
+];
+
 export const defaultHandlers = {
+  libraryBooks: libraryBooksAre(["Knitting Without Tears"]),
   auth: loggedOut,
   inbox: inboxWith([]),
   updates: updateNoticesWith([]),

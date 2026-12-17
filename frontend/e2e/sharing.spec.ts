@@ -48,7 +48,7 @@ test.describe("publish / unpublish", () => {
 
     await expect(page.getByText("Public", { exact: true })).toBeVisible();
 
-    await page.goto("/community");
+    await page.goto("/patterns");
     await expect(page.getByRole("link", { name: PATTERNS.unpublished })).toBeVisible();
   });
 
@@ -59,7 +59,7 @@ test.describe("publish / unpublish", () => {
 
     await expect(page.getByText("Private", { exact: true })).toBeVisible();
 
-    await page.goto("/community");
+    await page.goto("/patterns");
     await expect(page.getByRole("link", { name: PATTERNS.unpublished })).not.toBeVisible();
 
     await page.goto(`/pattern/${unpublishedId}`);

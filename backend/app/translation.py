@@ -643,3 +643,56 @@ def translate_pattern_to_english(
         _translated_lines("abbreviations", abbreviations, translated.get("abbreviations")),
         instructions_en,
     )
+
+
+_LINES_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {"lines": {"type": "ARRAY", "items": {"type": "STRING"}}},
+    "required": ["lines"],
+}
+
+_PROMPT_TEMPLATE_LINES = """\
+You are translating lines from a crochet/knitting pattern {direction} \
+for crafters. {terminology} \
+Return exactly {count} lines, one translation for each input line, in the \
+same order -- never merge, split, skip or reorder lines -- and translate \
+only the text itself.
+{glossary_section}
+Lines JSON:
+{lines_json}
+"""
+
+
+def translate_lines(lines: list[str], target: str) -> list[str]:
+    """Translate a handful of separate pattern lines (steps, headings,
+    materials, a title) into `target` ("he" or "en") in one call -- used
+    when an edit adds or changes some lines of a pattern that already has
+    a translation, so only those need translating (see translation_sync).
+    Returns one translated line per input line, in order; raises
+    TranslationError on a failed call or a wrong line count."""
+    if not lines:
+        return []
+    if target == "he":
+        direction = "from English to Hebrew"
+        terminology = (
+            "Use standard Israeli crochet/knitting terminology for stitch names "
+            "and abbreviations; do not leave English abbreviations like 'sc' "
+            "untranslated."
+        )
+        glossary_section = _build_glossary_section(_load_glossary())
+    else:
+        direction = "from Hebrew to English"
+        terminology = "Use standard English stitch abbreviations (e.g. sc, dc, hdc, ch, sl st)."
+        glossary_section = ""
+    prompt = _PROMPT_TEMPLATE_LINES.format(
+        direction=direction,
+        terminology=terminology,
+        count=len(lines),
+        glossary_section=glossary_section,
+        lines_json=json.dumps(lines, ensure_ascii=False, indent=2),
+    )
+    translated = _call_model(prompt, schema=_LINES_SCHEMA)
+    result = [str(line).strip() for line in (translated.get("lines") or [])]
+    if len(result) != len(lines):
+        raise TranslationError(f"Translation returned {len(result)} lines, expected {len(lines)}.")
+    return result

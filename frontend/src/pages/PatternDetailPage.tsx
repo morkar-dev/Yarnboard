@@ -24,6 +24,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { fetchPattern, resolvePhotoUrl, translatePattern, translatePatternToEnglish } from "../api/client";
 import AttributionTag from "../components/AttributionTag";
+import PatternTagBadges from "../components/PatternTagBadges";
 import CollapsibleCard from "../components/CollapsibleCard";
 import { NoteIcon } from "../components/Icons";
 import ChartRefreshButton from "../components/ChartRefreshButton";
@@ -32,6 +33,7 @@ import PatternChartGrid from "../components/PatternChartGrid";
 import MaterialsChecklist from "../components/MaterialsChecklist";
 import PatternChecklist from "../components/PatternChecklist";
 import PatternVisibilityPanel from "../components/PatternVisibilityPanel";
+import RetranslateMenu from "../components/RetranslateMenu";
 import { useAuth } from "../context/AuthContext";
 import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 import type { Pattern } from "../types/models";
@@ -125,6 +127,11 @@ export default function PatternDetailPage() {
         )}
       </div>
       <AttributionTag pattern={pattern} />
+      {(pattern.difficulty || pattern.craft || pattern.category || pattern.book) && (
+        <div className="d-flex flex-wrap gap-1 mb-3">
+          <PatternTagBadges pattern={pattern} />
+        </div>
+      )}
 
       {pattern.can_manage && <PatternVisibilityPanel pattern={pattern} onPatternChange={setPattern} />}
 
@@ -188,6 +195,14 @@ export default function PatternDetailPage() {
         <Alert variant="warning" className="py-2">
           {t("patternDetail.unreviewedNotice")}
         </Alert>
+      )}
+      {activeTranslation && pattern.can_edit && (i18n.language === "he" || i18n.language === "en") && (
+        <RetranslateMenu
+          pattern={pattern}
+          lang={i18n.language}
+          translation={activeTranslation}
+          onPatternChange={setPattern}
+        />
       )}
 
       {pattern.materials && (

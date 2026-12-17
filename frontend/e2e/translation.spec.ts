@@ -47,7 +47,7 @@ test("the English-primary pattern's Hebrew title also shows on the Community lis
   await page.goto(`/pattern/${englishPatternId}`);
   await page.getByRole("button", { name: "עברית" }).click();
 
-  await page.goto("/community");
+  await page.goto("/patterns");
   await expect(page.getByRole("link", { name: "תבנית לדוגמה באנגלית" })).toBeVisible();
   await expect(page.getByRole("link", { name: PATTERNS.english, exact: true })).not.toBeVisible();
 });

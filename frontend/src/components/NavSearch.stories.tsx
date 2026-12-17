@@ -41,8 +41,8 @@ export const EscapeCloses: Story = {
   },
 };
 
-export const PrefilledOnCommunityPage: Story = {
-  parameters: { route: "/community?q=scarf" },
+export const PrefilledOnPatternsPage: Story = {
+  parameters: { route: "/patterns?q=scarf" },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: t("nav.searchOpen") }));
     await expect(canvas.getByRole("searchbox")).toHaveValue("scarf");

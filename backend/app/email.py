@@ -166,18 +166,35 @@ def _icon_tags_to_emoji(body: str) -> str:
     )
 
 
+def _is_section(paragraph: str) -> bool:
+    """A section of the weekly update: an icon-tagged heading line and
+    plain text below it ("[grid] Chart marking\nYou can now...")."""
+    first, *rest = paragraph.split("\n")
+    tagged = _ICON_TAG_RE.match(first)
+    return bool(rest and tagged and tagged.group(1) in UPDATE_ICON_EMOJI
+                and not any(_ICON_TAG_RE.match(line) for line in rest))
+
+
+def _html_text(text: str) -> str:
+    escaped = html.escape(text)
+    return _URL_RE.sub(lambda m: f'<a href="{m.group(0)}">{m.group(0)}</a>', escaped).replace("\n", "<br>")
+
+
 def render_newsletter_body(body: str) -> str:
     """The admin's plain-text newsletter as safe HTML: everything escaped,
     blank lines start a new paragraph, single line breaks stay, and
     http(s) links become clickable, and icon tags become emoji (see
-    UPDATE_ICON_EMOJI). The same function renders the admin page's
-    preview, so what they see is what subscribers get."""
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", _icon_tags_to_emoji(body).strip()) if p.strip()]
+    UPDATE_ICON_EMOJI); a section's heading line (see _is_section) is
+    bold. The same function renders the admin page's preview, so what
+    they see is what subscribers get."""
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body.strip()) if p.strip()]
     rendered = []
     for paragraph in paragraphs:
-        escaped = html.escape(paragraph)
-        linked = _URL_RE.sub(lambda m: f'<a href="{m.group(0)}">{m.group(0)}</a>', escaped)
-        rendered.append("<p>" + linked.replace("\n", "<br>") + "</p>")
+        if _is_section(paragraph):
+            heading, text = _icon_tags_to_emoji(paragraph).split("\n", 1)
+            rendered.append(f"<p><strong>{_html_text(heading)}</strong><br>{_html_text(text)}</p>")
+        else:
+            rendered.append("<p>" + _html_text(_icon_tags_to_emoji(paragraph)) + "</p>")
     return "\n".join(rendered)
 
 
@@ -191,6 +208,22 @@ def newsletter_html(body: str, unsubscribe_url: str) -> str:
         + f'<a href="{html.escape(updates_url)}">All updates</a> · '
         + f'<a href="{html.escape(unsubscribe_url)}">Unsubscribe</a></p>'
     )
+
+
+def send_weekly_draft_for_review(to_email: str, subject: str, body: str) -> None:
+    """
+    Email this week's drafted update to the person who reviews it before
+    it goes out, marked [Draft], with a link to change or stop it. Uses
+    the newsletter key. Raises requests.RequestException on failure.
+    """
+    admin_url = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173") + "/admin/newsletter"
+    note = (
+        '<p style="background:#fff3cd;padding:12px;border-radius:6px">'
+        "<strong>Draft for review.</strong> This update goes out to every subscriber "
+        "today at 12:00 (Israel time) and is posted on the Updates page. "
+        f'To change it or stop it, open <a href="{html.escape(admin_url)}">the newsletter page</a> before then.</p>'
+    )
+    _deliver("RESEND_NEWSLETTER", to_email, f"[Draft] {subject}", note + render_newsletter_body(body))
 
 
 def newsletter_unsubscribe_urls(token: str) -> tuple[str, str]:

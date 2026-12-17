@@ -105,7 +105,7 @@ test("editing a pattern's steps shows the 'changed' banner to someone mid-way, a
   expect((await ticked).ok()).toBe(true);
 
   // No banner yet: nothing has changed.
-  await bob.goto("/community");
+  await bob.goto("/patterns");
   await expect(bob.getByText("has changed since you last worked on it")).toHaveCount(0);
 
   // e2e_alice edits the steps.
@@ -159,8 +159,8 @@ test.describe("deleting a pattern", () => {
     });
     await page.getByRole("button", { name: "Delete pattern" }).click();
 
-    await expect(page).toHaveURL(/\/mine$/);
-    await expect(page.getByRole("heading", { name: "My Uploads" })).toBeVisible();
+    await expect(page).toHaveURL(/\/patterns\?show=mine$/);
+    await expect(page.getByRole("heading", { name: "Patterns", level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: title })).toHaveCount(0);
 
     await page.goto(`/pattern/${id}`);

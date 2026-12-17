@@ -10,11 +10,9 @@
   },
   "nav": {
     "brand": "Yarnboard",
-    "community": "קהילה",
+    "home": "בית",
+    "patterns": "דוגמיות",
     "submit": "העלאת דוגמית",
-    "myUploads": "הדוגמיות שלי",
-    "mySaved": "השמורים שלי",
-    "sharedWithMe": "שותפו איתי",
     "stitchFiddle": "Stitch Fiddle",
     "notificationSettings": "הגדרות התראות",
     "greeting": "שלום, {{username}}",
@@ -90,9 +88,64 @@
       "backToLogin": "חזרה להתחברות"
     }
   },
-  "community": {
-    "title": "דוגמיות הקהילה",
+  "patterns": {
+    "title": "דוגמיות",
+    "filterLabel": "הצגה",
+    "all": "הכול",
+    "public": "קהילה",
+    "mine": "הדוגמיות שלי",
+    "shared": "שותפו איתי",
+    "saved": "שמורות",
     "empty": "עדיין לא פורסמו דוגמיות.",
+    "emptyFiltered": "אין כאן עדיין כלום.",
+    "submitOne": "העלאת דוגמית",
+    "sort": {
+      "label": "מיון לפי",
+      "newest": "החדשות ביותר",
+      "oldest": "הישנות ביותר",
+      "title": "שם (א-ת)",
+      "difficulty": "הקלות ביותר קודם"
+    },
+    "clearFilters": "ניקוי הסינון"
+  },
+  "patternTags": {
+    "label": "תגיות",
+    "hint": "לא חובה - עוזר לאחרים למצוא את הדוגמית.",
+    "notSet": "לא נבחר",
+    "any": "הכול",
+    "difficulty": {
+      "label": "רמת קושי",
+      "beginner": "מתחילים",
+      "easy": "קל",
+      "intermediate": "בינוני",
+      "advanced": "מתקדם"
+    },
+    "craft": {
+      "label": "טכניקה",
+      "crochet": "קרושה",
+      "knitting": "סריגה",
+      "tunisian": "קרושה טוניסאי",
+      "other": "טכניקה אחרת"
+    },
+    "category": {
+      "label": "סוג",
+      "clothing": "בגדים",
+      "headwear": "כובעים",
+      "accessories": "אביזרים",
+      "amigurumi": "אמיגורומי וצעצועים",
+      "blankets": "שמיכות",
+      "home": "עיצוב הבית",
+      "bags": "תיקים",
+      "baby": "תינוקות",
+      "other": "אחר"
+    },
+    "book": {
+      "label": "ספר",
+      "placeholder": "הספר שממנו הדוגמית, אם יש",
+      "allFrom": "כל הדוגמיות מהספר {{book}}"
+    }
+  },
+  "community": {
     "guestNotice": "אתם גולשים כאורחים - תוכלו לצפות בכל הדוגמיות ולסמן שלבים תוך כדי עבודה. רוצים לשמור דוגמיות או להעלות משלכם?",
     "guestNoticeUploadLink": "כך עובדת ההעלאה",
     "guestNoticeSignupLink": "הרשמה",
@@ -101,20 +154,7 @@
     "searchResults_other": "{{count}} דוגמיות תואמות ל-\"{{query}}\".",
     "clearSearch": "ניקוי החיפוש"
   },
-  "myUploads": {
-    "title": "הדוגמיות שלי",
-    "empty": "עדיין לא העליתם דוגמיות.",
-    "submitOne": "העלאת דוגמית"
-  },
-  "mySaved": {
-    "title": "הדוגמיות השמורות שלי",
-    "empty": "עדיין לא שמרתם דוגמיות. עיינו ב",
-    "communityPage": "קהילה",
-    "emptyTail": "כדי למצוא כמה."
-  },
   "sharedWithMe": {
-    "title": "שותפו איתי",
-    "empty": "עדיין אף אחד לא שיתף איתכם דוגמית.",
     "alreadySharedWarning": "מישהו כבר שיתף איתכם דוגמית מהכתובת הזו. אפשר לצפות בה במקום, או להמשיך ולשמור עותק משלכם."
   },
   "notifications": {
@@ -167,7 +207,7 @@
     "guestPromptSignup": "הירשמו",
     "guestPromptTail": "כדי להעלות דוגמית בפועל - העלאות משויכות לחשבון כדי שתוכלו לערוך אותן מאוחר יותר.",
     "alreadyHaveIntro": "כבר יש לכם את הדוגמית הזו שמורה? בדקו את דף ה",
-    "communityPage": "קהילה",
+    "communityPage": "דוגמיות",
     "alreadyHaveTail": "קודם - Yarnboard נמנע משמירת אותו קישור מקור פעמיים.",
     "fetchFailedTitle": "הקישור לא עבד",
     "whyBlocked": "האתר חוסם",
@@ -256,7 +296,9 @@
   "patternCard": {
     "save": "שמירה",
     "removeSaved": "הסרה מהשמורים",
-    "private": "פרטי"
+    "private": "פרטי",
+    "public": "ציבורי",
+    "sharedWithYou": "שותפה איתכם"
   },
   "visibility": {
     "public": "ציבורי",
@@ -346,7 +388,8 @@
     "translationPartHeadingAria": "כותרת מתורגמת לחלק \"{{part}}\"",
     "translationStepAria": "תרגום שלב {{number}} מתוך \"{{part}}\"",
     "translationInstructionsHeading": "הוראות",
-    "translationReviewedNotice": "שמירת השדות האלה גם מסמנת את התרגום כנבדק."
+    "translationReviewedNotice": "שמירת השדות האלה גם מסמנת את התרגום כנבדק.",
+    "translationFollowsNotice": "שיניתם את המקור, ולכן התרגום יעודכן בהתאם כשתשמרו: שורות שנמחקו יוסרו, שורות שהוזזו או הפכו לכותרת או להערה ישמרו על התרגום שלהן, ושורות חדשות או ששונו יתורגמו אוטומטית. תיקונים שתעשו למטה יישמרו."
   },
   "stitchFiddle": {
     "title": "תרשימי Stitch Fiddle",
@@ -410,7 +453,8 @@
     "no_subscribers": "אף אחד עוד לא הפעיל עדכוני מוצר.",
     "newsletter_send_failed": "השליחה נכשלה. בדקו את לוג השרת לפני שמנסים שוב, כדי שאף אחד לא יקבל פעמיים.",
     "invalid_unsubscribe_token": "קישור ההסרה לא תקין. התחברו וכבו את עדכוני המוצר בהגדרות ההתראות.",
-    "forbidden": "אין לכם הרשאה לעשות את זה."
+    "forbidden": "אין לכם הרשאה לעשות את זה.",
+    "no_translation": "לדוגמית הזו אין תרגום בשפה הזו."
   },
   "unsubscribe": {
     "title": "הסרה מרשימת התפוצה",
@@ -444,7 +488,17 @@
     "adminOnly": "רק מנהלים יכולים לשלוח ניוזלטר.",
     "subscribers_two": "שני מנויים",
     "confirm_two": "לשלוח את “{{subject}}” לשני מנויים? אי אפשר לבטל.",
-    "sent_two": "נשלח לשני מנויים."
+    "sent_two": "נשלח לשני מנויים.",
+    "weekly": {
+      "title": "העדכון השבועי מחכה לבדיקה",
+      "help": "הוא נכתב הבוקר ויישלח לכל המנויים ב-12:00 (שעון ישראל). הוא טעון למטה: אפשר לשנות ולשמור, או לעצור אותו.",
+      "save": "שמירת השינויים",
+      "saved": "נשמר. הגרסה הזאת תישלח ב-12:00.",
+      "stop": "לא לשלוח",
+      "stopConfirm": "לעצור את העדכון השבועי? שום דבר לא יישלח היום.",
+      "stopYes": "כן, לעצור",
+      "stopped": "נעצר. השבוע לא יישלח עדכון."
+    }
   },
   "updates": {
     "title": "מה חדש",
@@ -453,5 +507,23 @@
     "subscribe": "רוצים לקבל אותם במייל?",
     "subscribeLink": "הפעילו עדכוני מוצר",
     "failed": "לא הצלחנו לטעון את העדכונים. נסו שוב בעוד רגע."
+  },
+  "retranslate": {
+    "menu": "תרגום מחדש...",
+    "staleNotice_one": "שורה אחת לא תורגמה בעריכה האחרונה של הדוגמית.",
+    "staleNotice_other": "{{count}} שורות לא תורגמו בעריכה האחרונה של הדוגמית.",
+    "translateStale": "לתרגם אותן עכשיו",
+    "field": {
+      "title": "הכותרת",
+      "materials": "חומרים",
+      "abbreviations": "קיצורים"
+    },
+    "part": "חלק: {{name}}",
+    "done_one": "שורה אחת תורגמה.",
+    "done_other": "{{count}} שורות תורגמו.",
+    "done_zero": "לא היה מה לתרגם.",
+    "failed": "לא הצלחנו לתרגם את השורות.",
+    "staleNotice_two": "שתי שורות לא תורגמו בעריכה האחרונה של הדוגמית.",
+    "done_two": "שתי שורות תורגמו."
   }
 }

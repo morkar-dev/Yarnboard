@@ -35,7 +35,7 @@ const GUIDES: Guide[] = [
     icon: <ChecklistIcon size={28} />,
     titleKey: "home.useTitle",
     descriptionKey: "home.useDescription",
-    linkTo: "/community",
+    linkTo: "/patterns",
     ctaKey: "home.useCta",
   },
   {
@@ -49,7 +49,7 @@ const GUIDES: Guide[] = [
     icon: <PencilIcon size={28} />,
     titleKey: "home.editTitle",
     descriptionKey: "home.editDescription",
-    linkTo: "/mine",
+    linkTo: "/patterns?show=mine",
     ctaKey: "home.editCta",
   },
 ];

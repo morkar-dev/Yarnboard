@@ -29,7 +29,7 @@ Endpoints that matter most for correctness:
 """
 
 from flask import Blueprint, Response, current_app, request, jsonify
-from sqlalchemy import or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -39,8 +39,9 @@ import uuid
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
+from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
+from ..translation_sync import drop_corrected, retranslate, stale_to_dict, sync_translation
 from ..scraper import (
     MANUAL_SOURCE_PREFIX,
     ScraperError,
@@ -81,6 +82,34 @@ def _can_manage(user: User, pattern: Pattern) -> bool:
     return user.is_admin or pattern.uploader_id == user.id
 
 
+def _tags_from(data: dict) -> tuple[dict, str | None]:
+    """The tag fields present in a submit/edit body, each a PATTERN_TAGS
+    value or None (cleared). Returns (tags, error message)."""
+    tags = {}
+    for field, allowed in PATTERN_TAGS.items():
+        if field not in data:
+            continue
+        value = data.get(field) or None
+        if value is not None and value not in allowed:
+            return {}, f"{field} must be one of: {', '.join(allowed)}"
+        tags[field] = value
+    if "book" in data:
+        book = clean_book(data.get("book"))
+        if book and len(book) > BOOK_MAX_CHARS:
+            return {}, f"book must be at most {BOOK_MAX_CHARS} characters"
+        tags["book"] = book
+    return tags, None
+
+
+def clean_book(raw) -> str | None:
+    """A book name with its spacing tidied (trimmed, runs of spaces made
+    one), or None for blank -- so "Knitting  Without Tears " and
+    "Knitting Without Tears" are the same book in the filter."""
+    if not isinstance(raw, str):
+        return None
+    return " ".join(raw.split()) or None
+
+
 def _can_view(user: User | None, pattern: Pattern) -> bool:
     """Public patterns are visible to anyone, including a logged-out
     guest. A private one is visible only to its uploader, an admin, or a
@@ -95,6 +124,29 @@ def _can_view(user: User | None, pattern: Pattern) -> bool:
     if user.is_admin or pattern.uploader_id == user.id:
         return True
     return PatternShare.query.filter_by(pattern_id=pattern.id, user_id=user.id).first() is not None
+
+
+def _set_stale(pattern, updates: dict) -> None:
+    """Replace the stale lines (Pattern.translation_stale) of the
+    languages in `updates`; None there means nothing left to do."""
+    stale = dict(pattern.translation_stale or {})
+    for lang, value in updates.items():
+        if value:
+            stale[lang] = value
+        else:
+            stale.pop(lang, None)
+    pattern.translation_stale = stale or None
+    flag_modified(pattern, "translation_stale")
+
+
+def _synced(result) -> dict:
+    """A translation_sync.SyncResult as the fields edit_pattern stores."""
+    return {
+        "title": result.title,
+        "materials": result.materials,
+        "abbreviations": result.abbreviations,
+        "instructions": result.instructions,
+    }
 
 
 def _validate_translated_instructions(instructions: dict, translated: dict, lang: str) -> str | None:
@@ -492,6 +544,10 @@ def submit_pattern():
             original_url: {type: string}
             title: {type: string}
             author: {type: string}
+            difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
+            craft: {type: string, enum: [crochet, knitting, tunisian, other]}
+            category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
+            book: {type: string, maxLength: 200, description: The book the pattern comes from; blank clears it}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -532,6 +588,10 @@ def submit_pattern():
     if is_manual:
         original_url = f"{MANUAL_SOURCE_PREFIX}{uuid.uuid4()}"
 
+    tags, tag_error = _tags_from(data)
+    if tag_error:
+        return jsonify({"error": tag_error, "code": "invalid_tag"}), 400
+
     if not is_manual and Pattern.find_duplicate(original_url, user_id):
         return jsonify({
             "error": "A pattern from this URL already exists.",
@@ -550,6 +610,7 @@ def submit_pattern():
         photo_url=(data.get("photo_url") or None),
         photo_source=("scraped" if data.get("photo_url") else None),
         uploader_id=user_id,
+        **tags,
     )
     db.session.add(pattern)
     try:
@@ -600,6 +661,17 @@ def edit_pattern(pattern_id):
     review) but deliberately does NOT bump instructions_version or notify
     anyone -- that mechanism is about the pattern's own primary content
     changing shape, not a translation correction.
+
+    Translations follow the original: when title/materials/abbreviations/
+    instructions change, every existing translation is reshaped to match
+    (translation_sync.sync_translation) -- deleted lines and parts drop
+    out, moved and renamed ones keep their translation, a line whose row
+    type changed (step/heading/note) gets the new marker, and only new or
+    changed lines are sent to the AI. That happens whether or not the
+    request sends the translation; one that is sent may be shaped like the
+    original before this edit (what the edit page loaded), and its
+    corrections win over re-translating. Machine-translated lines mark the
+    translation not reviewed.
     ---
     tags: [Patterns]
     parameters:
@@ -616,6 +688,10 @@ def edit_pattern(pattern_id):
           properties:
             title: {type: string}
             author: {type: string}
+            difficulty: {type: string, enum: [beginner, easy, intermediate, advanced]}
+            craft: {type: string, enum: [crochet, knitting, tunisian, other]}
+            category: {type: string, enum: [clothing, headwear, accessories, amigurumi, blankets, home, bags, baby, other]}
+            book: {type: string, maxLength: 200, description: The book the pattern comes from; blank clears it}
             materials: {type: string}
             abbreviations: {type: string}
             instructions: {type: object}
@@ -656,14 +732,66 @@ def edit_pattern(pattern_id):
     if not title:
         return jsonify({"error": "title is required", "code": "title_required"}), 400
 
+    tags, tag_error = _tags_from(data)
+    if tag_error:
+        return jsonify({"error": tag_error, "code": "invalid_tag"}), 400
+
     new_instructions = data.get("instructions") or {}
     instructions_changed = new_instructions != (pattern.instructions or {})
 
-    translated_instructions: dict[str, dict] = {}
+    old_content = {
+        "title": pattern.title,
+        "materials": pattern.materials,
+        "abbreviations": pattern.abbreviations,
+        "instructions": pattern.instructions or {},
+    }
+    new_content = {
+        "title": title,
+        "materials": data.get("materials"),
+        "abbreviations": data.get("abbreviations"),
+        "instructions": new_instructions,
+    }
+    original_changed = old_content != new_content
+
+    # Per language: the translation to store, and whether it counts as
+    # reviewed. A translation follows the original's edits (see
+    # translation_sync) whether or not this request sends it.
+    translation_updates: dict[str, tuple[dict, bool]] = {}
+    # Per language: the lines still needing a translation afterwards.
+    stale_updates: dict[str, dict | None] = {}
+    stored_stale = pattern.translation_stale or {}
     for lang in ("he", "en"):
         key = f"instructions_{lang}"
+        stored = None
+        if getattr(pattern, f"title_{lang}") is not None:
+            stored = {
+                "title": getattr(pattern, f"title_{lang}"),
+                "materials": getattr(pattern, f"materials_{lang}"),
+                "abbreviations": getattr(pattern, f"abbreviations_{lang}"),
+                "instructions": getattr(pattern, f"instructions_{lang}") or {},
+            }
+        reviewed_attr = "translation_reviewed" if lang == "he" else "translation_en_reviewed"
+
         if key in data:
             translated = data.get(key) or {}
+            sent = {
+                "title": (data.get(f"title_{lang}") or "").strip() or None,
+                "materials": data.get(f"materials_{lang}"),
+                "abbreviations": data.get(f"abbreviations_{lang}"),
+                "instructions": translated,
+            }
+            # The edit page sends the translation as it was loaded -- shaped
+            # like the original *before* this edit -- with any corrections.
+            fits_old = stored is not None and (
+                _validate_translated_instructions(old_content["instructions"], translated, lang) is None
+            )
+            if original_changed and fits_old:
+                result = sync_translation(
+                    lang, old_content, new_content, stored, edited=sent, stale=stored_stale.get(lang)
+                )
+                translation_updates[lang] = (_synced(result), not result.machine_lines)
+                stale_updates[lang] = stale_to_dict(result.stale)
+                continue
             validation_error = _validate_translated_instructions(new_instructions, translated, lang)
             if validation_error:
                 # Raw message, not a fixed key -- see the scraper_error
@@ -671,10 +799,23 @@ def edit_pattern(pattern_id):
                 # specific part/step count that's wrong, generated
                 # per-request).
                 return jsonify({"error": validation_error, "code": "invalid_translation"}), 400
-            translated_instructions[lang] = translated
+            translation_updates[lang] = (sent, True)
+            # Lines the editor corrected themselves are done; if the
+            # shape changed too, there's no telling which is which.
+            stale_updates[lang] = (
+                drop_corrected(stored_stale.get(lang), stored, sent, lang)
+                if stored is not None and not original_changed else None
+            )
+        elif stored is not None and original_changed:
+            result = sync_translation(lang, old_content, new_content, stored, stale=stored_stale.get(lang))
+            reviewed = getattr(pattern, reviewed_attr) and not result.machine_lines
+            translation_updates[lang] = (_synced(result), reviewed)
+            stale_updates[lang] = stale_to_dict(result.stale)
 
     pattern.title = title
     pattern.author = data.get("author") or None
+    for field, value in tags.items():
+        setattr(pattern, field, value)
     pattern.materials = data.get("materials")
     pattern.abbreviations = data.get("abbreviations")
     pattern.instructions = new_instructions
@@ -689,19 +830,15 @@ def edit_pattern(pattern_id):
     if instructions_changed:
         pattern.instructions_version += 1
 
-    if "he" in translated_instructions:
-        pattern.title_he = (data.get("title_he") or "").strip() or None
-        pattern.materials_he = data.get("materials_he")
-        pattern.abbreviations_he = data.get("abbreviations_he")
-        pattern.instructions_he = translated_instructions["he"]
-        pattern.translation_reviewed = True
-
-    if "en" in translated_instructions:
-        pattern.title_en = (data.get("title_en") or "").strip() or None
-        pattern.materials_en = data.get("materials_en")
-        pattern.abbreviations_en = data.get("abbreviations_en")
-        pattern.instructions_en = translated_instructions["en"]
-        pattern.translation_en_reviewed = True
+    for lang, (content, reviewed) in translation_updates.items():
+        setattr(pattern, f"title_{lang}", content["title"])
+        setattr(pattern, f"materials_{lang}", content["materials"])
+        setattr(pattern, f"abbreviations_{lang}", content["abbreviations"])
+        setattr(pattern, f"instructions_{lang}", content["instructions"])
+        flag_modified(pattern, f"instructions_{lang}")
+        setattr(pattern, "translation_reviewed" if lang == "he" else "translation_en_reviewed", reviewed)
+    if stale_updates:
+        _set_stale(pattern, stale_updates)
 
     db.session.commit()
 
@@ -1112,6 +1249,7 @@ def translate_pattern(pattern_id):
     pattern.abbreviations_he = abbreviations_he
     pattern.instructions_he = instructions_he
     pattern.translation_reviewed = False
+    _set_stale(pattern, {"he": None})
     db.session.commit()
 
     return jsonify({
@@ -1184,10 +1322,123 @@ def translate_pattern_to_english(pattern_id):
     pattern.abbreviations_en = abbreviations_en
     pattern.instructions_en = instructions_en
     pattern.translation_en_reviewed = False
+    _set_stale(pattern, {"en": None})
     db.session.commit()
 
     return jsonify({
         "message": "Pattern translated to English.",
+        "pattern": pattern.to_dict(current_user_id=user_id),
+    }), 200
+
+
+RETRANSLATE_FIELDS = ("title", "materials", "abbreviations")
+
+
+@patterns_bp.route("/<int:pattern_id>/retranslate", methods=["POST"])
+@limiter.limit("30 per hour")
+def retranslate_pattern(pattern_id):
+    """
+    Translate again only some lines of an existing translation: the lines
+    an edit left untranslated (Pattern.translation_stale -- the AI didn't
+    answer when the edit was saved), plus any whole parts or fields the
+    editor asks for. Everything else in the translation stays as it is.
+    The translation is marked not reviewed, since the AI wrote these lines.
+    ---
+    tags: [Patterns]
+    parameters:
+      - in: path
+        name: pattern_id
+        type: integer
+        required: true
+      - in: body
+        name: body
+        schema:
+          type: object
+          required: [lang]
+          properties:
+            lang: {type: string, enum: [he, en], description: Which translation}
+            parts:
+              type: array
+              items: {type: string}
+              description: Instruction parts (by their original name) to translate again in full
+            fields:
+              type: array
+              items: {type: string, enum: [title, materials, abbreviations]}
+    responses:
+      200:
+        description: Done -- the pattern, and how many lines were translated
+      400:
+        description: Bad lang, parts or fields, or no such translation
+      403:
+        description: Not allowed to edit this pattern
+      502:
+        description: The AI didn't answer; nothing changed
+    """
+    user_id, error = _require_login()
+    if error:
+        return error
+
+    user = User.query.get(user_id)
+    pattern = Pattern.query.get_or_404(pattern_id)
+    if not _can_edit(user, pattern):
+        return jsonify({
+            "error": "You don't have permission to edit this pattern.",
+            "code": "edit_forbidden",
+        }), 403
+
+    data = request.get_json(silent=True) or {}
+    lang = data.get("lang")
+    parts = data.get("parts") or []
+    fields = data.get("fields") or []
+    if lang not in ("he", "en"):
+        return jsonify({"error": "lang must be he or en.", "code": "invalid_lang"}), 400
+    if (
+        not isinstance(parts, list) or not all(isinstance(p, str) for p in parts)
+        or not isinstance(fields, list) or not all(f in RETRANSLATE_FIELDS for f in fields)
+    ):
+        return jsonify({"error": "parts and fields must be lists of names.", "code": "invalid_retranslate"}), 400
+    if getattr(pattern, f"title_{lang}") is None:
+        return jsonify({"error": "This pattern has no translation in that language.", "code": "no_translation"}), 400
+    unknown = [p for p in parts if p not in (pattern.instructions or {})]
+    if unknown:
+        return jsonify({"error": f"No such part: {unknown[0]}", "code": "invalid_retranslate"}), 400
+
+    original = {
+        "title": pattern.title,
+        "materials": pattern.materials,
+        "abbreviations": pattern.abbreviations,
+        "instructions": pattern.instructions or {},
+    }
+    current = {
+        "title": getattr(pattern, f"title_{lang}"),
+        "materials": getattr(pattern, f"materials_{lang}"),
+        "abbreviations": getattr(pattern, f"abbreviations_{lang}"),
+        "instructions": getattr(pattern, f"instructions_{lang}") or {},
+    }
+    try:
+        content, stale, count = retranslate(
+            lang, original, current, (pattern.translation_stale or {}).get(lang), parts, fields
+        )
+    except translation.TranslationError as exc:
+        current_app.logger.error("Retranslating lines of pattern %s failed: %s", pattern.id, exc)
+        return jsonify({
+            "error": "We couldn't translate these lines right now. Please try again in a moment.",
+            "code": "translation_error",
+        }), 502
+
+    if count:
+        setattr(pattern, f"title_{lang}", content["title"])
+        setattr(pattern, f"materials_{lang}", content["materials"])
+        setattr(pattern, f"abbreviations_{lang}", content["abbreviations"])
+        setattr(pattern, f"instructions_{lang}", content["instructions"])
+        flag_modified(pattern, f"instructions_{lang}")
+        setattr(pattern, "translation_reviewed" if lang == "he" else "translation_en_reviewed", False)
+    _set_stale(pattern, {lang: stale})
+    db.session.commit()
+
+    return jsonify({
+        "message": f"Translated {count} lines.",
+        "translated": count,
         "pattern": pattern.to_dict(current_user_id=user_id),
     }), 200
 
@@ -1595,20 +1846,188 @@ def community_patterns():
     """
     user_id = get_current_user_id()
 
-    query = Pattern.query.filter_by(is_public=True)
-    search = (request.args.get("q") or "").strip()
-    if search:
-        # Escape LIKE wildcards so a search for "100%" means the text.
-        escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        like = f"%{escaped}%"
-        query = query.filter(or_(
-            Pattern.title.ilike(like, escape="\\"),
-            Pattern.title_he.ilike(like, escape="\\"),
-            Pattern.title_en.ilike(like, escape="\\"),
-            Pattern.author.ilike(like, escape="\\"),
-        ))
+    query = _matching(Pattern.query.filter_by(is_public=True), request.args.get("q"))
     patterns = query.order_by(Pattern.created_at.desc()).all()
     return jsonify([p.to_dict(current_user_id=user_id) for p in patterns]), 200
+
+
+def _matching(query, search: str | None):
+    """Narrow `query` to patterns whose title (in any language), author or
+    book contains `search`, case-insensitively. No-op for an empty search."""
+    search = (search or "").strip()
+    if not search:
+        return query
+    # Escape LIKE wildcards so a search for "100%" means the text.
+    escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    like = f"%{escaped}%"
+    return query.filter(or_(
+        Pattern.title.ilike(like, escape="\\"),
+        Pattern.title_he.ilike(like, escape="\\"),
+        Pattern.title_en.ilike(like, escape="\\"),
+        Pattern.author.ilike(like, escape="\\"),
+        Pattern.book.ilike(like, escape="\\"),
+    ))
+
+
+def _difficulty_rank():
+    """Easiest first; untagged patterns after every tagged one."""
+    order = PATTERN_TAGS["difficulty"]
+    return case(
+        {level: i for i, level in enumerate(order)},
+        value=Pattern.difficulty,
+        else_=len(order),
+    )
+
+
+# /library's `sort` values -> ORDER BY clauses (built per request).
+_LIBRARY_SORTS = {
+    "newest": lambda: (Pattern.created_at.desc(), Pattern.id.desc()),
+    "oldest": lambda: (Pattern.created_at.asc(), Pattern.id.asc()),
+    "title": lambda: (func.lower(Pattern.title).asc(), Pattern.id.asc()),
+    "difficulty": lambda: (_difficulty_rank().asc(), Pattern.created_at.desc()),
+}
+
+
+@patterns_bp.route("/library", methods=["GET"])
+def library_patterns():
+    """Every pattern this viewer can open, newest first: public ones, plus
+    -- when logged in -- their own uploads (public or private) and patterns
+    shared with them. This is the one list behind the Patterns page and
+    the navbar search, replacing the separate community / mine / saved /
+    shared-with-me views (those endpoints stay for older clients).
+
+    Admins get the same list as anyone else: other users' private
+    patterns they could open as admins aren't part of their library.
+
+    Each item adds two per-viewer fields to Pattern.to_dict():
+      - access: "mine" (you uploaded it), "shared" (someone shared it with
+        you) or "public" (in the community, not yours)
+      - is_saved: whether it's in your saved list (always false for guests)
+
+    `q` (optional) narrows the list like /community's search;
+    `difficulty`, `craft` and `category` (optional, one value each) keep
+    only patterns with that tag, and `book` only patterns from that book
+    (exact name, ignoring case and extra spaces -- the names
+    /library/books lists). `sort` is newest (default), oldest,
+    title (A-Z), or difficulty (easiest first, untagged last).
+    ---
+    tags: [Patterns]
+    parameters:
+      - in: query
+        name: q
+        type: string
+        required: false
+      - in: query
+        name: difficulty
+        type: string
+        required: false
+      - in: query
+        name: craft
+        type: string
+        required: false
+      - in: query
+        name: category
+        type: string
+        required: false
+      - in: query
+        name: book
+        type: string
+        required: false
+      - in: query
+        name: sort
+        type: string
+        enum: [newest, oldest, title, difficulty]
+        required: false
+    responses:
+      200:
+        description: Patterns visible to this viewer, filtered and sorted
+      400:
+        description: Unknown tag value or sort
+    """
+    user_id = get_current_user_id()
+    user = User.query.get(user_id) if user_id else None
+    visible, shared_ids = _library_scope(user)
+    saved_ids = {p.id for p in user.saved_patterns} if user else set()
+
+    query = _matching(Pattern.query.filter(visible), request.args.get("q"))
+    book = clean_book(request.args.get("book"))
+    if book:
+        query = query.filter(func.lower(Pattern.book) == book.lower())
+    for field, allowed in PATTERN_TAGS.items():
+        value = request.args.get(field)
+        if not value:
+            continue
+        if value not in allowed:
+            return jsonify({
+                "error": f"{field} must be one of: {', '.join(allowed)}",
+                "code": "invalid_tag",
+            }), 400
+        query = query.filter(getattr(Pattern, field) == value)
+
+    sort = request.args.get("sort") or "newest"
+    if sort not in _LIBRARY_SORTS:
+        return jsonify({
+            "error": f"sort must be one of: {', '.join(_LIBRARY_SORTS)}",
+            "code": "invalid_sort",
+        }), 400
+    patterns = query.order_by(*_LIBRARY_SORTS[sort]()).all()
+
+    def item(pattern: Pattern) -> dict:
+        data = pattern.to_dict(current_user_id=user_id)
+        if user and pattern.uploader_id == user.id:
+            data["access"] = "mine"
+        elif pattern.id in shared_ids:
+            data["access"] = "shared"
+        else:
+            data["access"] = "public"
+        data["is_saved"] = pattern.id in saved_ids
+        return data
+
+    return jsonify([item(p) for p in patterns]), 200
+
+
+def _library_scope(user: User | None):
+    """(filter, shared pattern ids) for the patterns in this viewer's
+    library: public ones, plus -- when logged in -- their own uploads and
+    patterns shared with them."""
+    visible = Pattern.is_public.is_(True)
+    shared_ids: set[int] = set()
+    if user:
+        shared_ids = {
+            share.pattern_id for share in PatternShare.query.filter_by(user_id=user.id).all()
+        }
+        visible = or_(visible, Pattern.uploader_id == user.id, Pattern.id.in_(shared_ids))
+    return visible, shared_ids
+
+
+@patterns_bp.route("/library/books", methods=["GET"])
+def library_books():
+    """The books that patterns in this viewer's library come from (see
+    /library), A-Z, each once -- the choices for the Patterns page's book
+    filter. Names that differ only in case count as one book, shown the
+    way it was first entered.
+    ---
+    tags: [Patterns]
+    responses:
+      200:
+        description: Book names, sorted
+        schema:
+          type: array
+          items: {type: string}
+    """
+    user_id = get_current_user_id()
+    user = User.query.get(user_id) if user_id else None
+    visible, _ = _library_scope(user)
+    rows = (
+        Pattern.query.filter(visible, Pattern.book.isnot(None))
+        .order_by(Pattern.created_at.asc(), Pattern.id.asc())
+        .with_entities(Pattern.book)
+        .all()
+    )
+    books: dict[str, str] = {}
+    for (name,) in rows:
+        books.setdefault(name.lower(), name)
+    return jsonify(sorted(books.values(), key=str.lower)), 200
 
 
 @patterns_bp.route("/shared-with-me", methods=["GET"])

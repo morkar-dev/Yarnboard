@@ -9,7 +9,7 @@ import { test, expect } from "@playwright/test";
  */
 test.describe("Seed", () => {
   test("seed", async ({ page }) => {
-    await page.goto("/community");
-    await expect(page.getByRole("heading", { name: "Community Patterns" })).toBeVisible();
+    await page.goto("/patterns");
+    await expect(page.getByRole("heading", { name: "Patterns", level: 1 })).toBeVisible();
   });
 });

@@ -329,12 +329,12 @@ test.describe("navbar search", () => {
 
     await box.fill("tidying");
     await box.press("Enter");
-    await expect(page).toHaveURL(/\/community\?q=tidying$/);
+    await expect(page).toHaveURL(/\/patterns\?q=tidying$/);
     await expect(page.getByText('1 pattern matching "tidying".')).toBeVisible();
     await expect(page.getByRole("link", { name: TITLE })).toBeVisible();
 
     await page.getByRole("link", { name: "Clear search" }).click();
-    await expect(page).toHaveURL(/\/community$/);
+    await expect(page).toHaveURL(/\/patterns$/);
 
     await page.getByRole("button", { name: "Open search" }).click();
     await page.getByRole("searchbox").press("Escape");
@@ -342,10 +342,10 @@ test.describe("navbar search", () => {
   });
 
   test("matches authors too, and says when nothing matches", async ({ page }) => {
-    await page.goto("/community?q=tidy%20author");
+    await page.goto("/patterns?q=tidy%20author");
     await expect(page.getByRole("link", { name: TITLE })).toBeVisible();
 
-    await page.goto("/community?q=zzz-no-such-pattern");
+    await page.goto("/patterns?q=zzz-no-such-pattern");
     await expect(page.getByText('0 patterns matching "zzz-no-such-pattern".')).toBeVisible();
   });
 
@@ -353,7 +353,7 @@ test.describe("navbar search", () => {
     test.use({ storageState: "e2e/.auth/alice.json", viewport: { width: 1280, height: 800 } });
 
     test("the open box is about half the row and floats over the links without overflow", async ({ page }) => {
-      await page.goto("/community");
+      await page.goto("/patterns");
       await page.getByRole("button", { name: "Open search" }).click();
       const box = await page.getByRole("searchbox").boundingBox();
       const row = await page.locator(".navbar-collapse").boundingBox();
@@ -363,7 +363,7 @@ test.describe("navbar search", () => {
     });
 
     test("in Hebrew the box grows toward the logo, still on screen", async ({ page }) => {
-      await page.goto("/community");
+      await page.goto("/patterns");
       await page.getByRole("button", { name: "עברית" }).click();
       await page.getByRole("button", { name: "פתיחת החיפוש" }).click();
       const box = await page.getByRole("searchbox").boundingBox();
@@ -375,7 +375,7 @@ test.describe("navbar search", () => {
 
   test("on a phone it sits inside the menu at full width", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("/community");
+    await page.goto("/patterns");
     await page.getByRole("button", { name: "Toggle navigation" }).click();
     await page.getByRole("button", { name: "Open search" }).click();
     await expect(page.getByRole("searchbox")).toBeVisible();
