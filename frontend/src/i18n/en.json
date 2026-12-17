@@ -452,7 +452,8 @@
     "no_subscribers": "Nobody has turned on product updates yet.",
     "newsletter_send_failed": "Sending failed. Check the server log before trying again, so nobody gets it twice.",
     "invalid_unsubscribe_token": "This unsubscribe link isn't valid. Log in and turn off product updates in Notification settings.",
-    "forbidden": "You don't have permission to do that."
+    "forbidden": "You don't have permission to do that.",
+    "no_translation": "This pattern has no translation in that language."
   },
   "unsubscribe": {
     "title": "Unsubscribe",
@@ -502,5 +503,21 @@
     "subscribe": "Want these by email?",
     "subscribeLink": "Turn on product updates",
     "failed": "Couldn't load the updates. Try again in a moment."
+  },
+  "retranslate": {
+    "menu": "Retranslate...",
+    "staleNotice_one": "{{count}} line wasn't translated when the pattern was last edited.",
+    "staleNotice_other": "{{count}} lines weren't translated when the pattern was last edited.",
+    "translateStale": "Translate them now",
+    "field": {
+      "title": "The title",
+      "materials": "Materials",
+      "abbreviations": "Abbreviations"
+    },
+    "part": "Part: {{name}}",
+    "done_one": "Translated {{count}} line.",
+    "done_other": "Translated {{count}} lines.",
+    "done_zero": "Nothing needed translating.",
+    "failed": "Could not translate these lines."
   }
 }

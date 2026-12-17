@@ -33,6 +33,7 @@ import PatternChartGrid from "../components/PatternChartGrid";
 import MaterialsChecklist from "../components/MaterialsChecklist";
 import PatternChecklist from "../components/PatternChecklist";
 import PatternVisibilityPanel from "../components/PatternVisibilityPanel";
+import RetranslateMenu from "../components/RetranslateMenu";
 import { useAuth } from "../context/AuthContext";
 import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 import type { Pattern } from "../types/models";
@@ -194,6 +195,14 @@ export default function PatternDetailPage() {
         <Alert variant="warning" className="py-2">
           {t("patternDetail.unreviewedNotice")}
         </Alert>
+      )}
+      {activeTranslation && pattern.can_edit && (i18n.language === "he" || i18n.language === "en") && (
+        <RetranslateMenu
+          pattern={pattern}
+          lang={i18n.language}
+          translation={activeTranslation}
+          onPatternChange={setPattern}
+        />
       )}
 
       {pattern.materials && (

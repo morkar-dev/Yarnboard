@@ -391,6 +391,11 @@ frontend/backend services) -- Flask serves the built React app itself.
    `DATABASE_URL=<neon-connection-string> flask --app wsgi add-pattern-tag-columns` --
    this one also works on a local SQLite database, so there's no need to
    recreate it. Re-run it when a new tag column is added.
+   For remembering translated lines an edit couldn't translate (the
+   Retranslate menu on a pattern's page), run
+   `DATABASE_URL=<neon-connection-string> flask --app wsgi add-translation-stale-column`
+   -- before the backend that uses it is deployed; it works on local
+   SQLite too.
 5. Grant yourself edit-any-pattern rights once:
    `DATABASE_URL=<neon-connection-string> flask --app wsgi make-admin you@example.com`.
 

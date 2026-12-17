@@ -104,6 +104,16 @@ export interface HebrewInstructionEntry {
   steps_he: string[];
 }
 
+/** Where a translation's untranslated lines are: line indexes into the
+ * materials/abbreviations lines and each part's steps (by the part's
+ * original name). */
+export interface TranslationStale {
+  title?: boolean;
+  materials?: number[];
+  abbreviations?: number[];
+  instructions?: Record<string, { heading?: boolean; steps?: number[] }>;
+}
+
 export interface HebrewTranslation {
   title: string;
   materials: string | null;
@@ -112,6 +122,11 @@ export interface HebrewTranslation {
   /** False until a human (uploader or admin) has confirmed the
    * auto-translation via an edit -- see PATCH /api/patterns/<id>. */
   reviewed: boolean;
+  /** Lines still waiting for a translation -- an edit's new or changed
+   * lines the AI couldn't translate when it was saved (see
+   * Pattern.translation_stale in backend/app/models.py). null when
+   * there are none. */
+  stale?: TranslationStale | null;
 }
 
 /** The exact mirror of HebrewInstructionEntry/HebrewTranslation, for a
@@ -130,6 +145,7 @@ export interface EnglishTranslation {
   abbreviations: string | null;
   instructions: Record<string, EnglishInstructionEntry>;
   reviewed: boolean;
+  stale?: TranslationStale | null;
 }
 
 /** he: null until POST /api/patterns/<id>/translate has been run; en:

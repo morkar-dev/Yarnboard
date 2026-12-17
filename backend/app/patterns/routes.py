@@ -41,7 +41,7 @@ from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
 from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
-from ..translation_sync import sync_translation
+from ..translation_sync import drop_corrected, retranslate, stale_to_dict, sync_translation
 from ..scraper import (
     MANUAL_SOURCE_PREFIX,
     ScraperError,
@@ -124,6 +124,19 @@ def _can_view(user: User | None, pattern: Pattern) -> bool:
     if user.is_admin or pattern.uploader_id == user.id:
         return True
     return PatternShare.query.filter_by(pattern_id=pattern.id, user_id=user.id).first() is not None
+
+
+def _set_stale(pattern, updates: dict) -> None:
+    """Replace the stale lines (Pattern.translation_stale) of the
+    languages in `updates`; None there means nothing left to do."""
+    stale = dict(pattern.translation_stale or {})
+    for lang, value in updates.items():
+        if value:
+            stale[lang] = value
+        else:
+            stale.pop(lang, None)
+    pattern.translation_stale = stale or None
+    flag_modified(pattern, "translation_stale")
 
 
 def _synced(result) -> dict:
@@ -744,6 +757,9 @@ def edit_pattern(pattern_id):
     # reviewed. A translation follows the original's edits (see
     # translation_sync) whether or not this request sends it.
     translation_updates: dict[str, tuple[dict, bool]] = {}
+    # Per language: the lines still needing a translation afterwards.
+    stale_updates: dict[str, dict | None] = {}
+    stored_stale = pattern.translation_stale or {}
     for lang in ("he", "en"):
         key = f"instructions_{lang}"
         stored = None
@@ -770,8 +786,11 @@ def edit_pattern(pattern_id):
                 _validate_translated_instructions(old_content["instructions"], translated, lang) is None
             )
             if original_changed and fits_old:
-                result = sync_translation(lang, old_content, new_content, stored, edited=sent)
+                result = sync_translation(
+                    lang, old_content, new_content, stored, edited=sent, stale=stored_stale.get(lang)
+                )
                 translation_updates[lang] = (_synced(result), not result.machine_lines)
+                stale_updates[lang] = stale_to_dict(result.stale)
                 continue
             validation_error = _validate_translated_instructions(new_instructions, translated, lang)
             if validation_error:
@@ -781,10 +800,17 @@ def edit_pattern(pattern_id):
                 # per-request).
                 return jsonify({"error": validation_error, "code": "invalid_translation"}), 400
             translation_updates[lang] = (sent, True)
+            # Lines the editor corrected themselves are done; if the
+            # shape changed too, there's no telling which is which.
+            stale_updates[lang] = (
+                drop_corrected(stored_stale.get(lang), stored, sent, lang)
+                if stored is not None and not original_changed else None
+            )
         elif stored is not None and original_changed:
-            result = sync_translation(lang, old_content, new_content, stored)
+            result = sync_translation(lang, old_content, new_content, stored, stale=stored_stale.get(lang))
             reviewed = getattr(pattern, reviewed_attr) and not result.machine_lines
             translation_updates[lang] = (_synced(result), reviewed)
+            stale_updates[lang] = stale_to_dict(result.stale)
 
     pattern.title = title
     pattern.author = data.get("author") or None
@@ -811,6 +837,8 @@ def edit_pattern(pattern_id):
         setattr(pattern, f"instructions_{lang}", content["instructions"])
         flag_modified(pattern, f"instructions_{lang}")
         setattr(pattern, "translation_reviewed" if lang == "he" else "translation_en_reviewed", reviewed)
+    if stale_updates:
+        _set_stale(pattern, stale_updates)
 
     db.session.commit()
 
@@ -1221,6 +1249,7 @@ def translate_pattern(pattern_id):
     pattern.abbreviations_he = abbreviations_he
     pattern.instructions_he = instructions_he
     pattern.translation_reviewed = False
+    _set_stale(pattern, {"he": None})
     db.session.commit()
 
     return jsonify({
@@ -1293,10 +1322,123 @@ def translate_pattern_to_english(pattern_id):
     pattern.abbreviations_en = abbreviations_en
     pattern.instructions_en = instructions_en
     pattern.translation_en_reviewed = False
+    _set_stale(pattern, {"en": None})
     db.session.commit()
 
     return jsonify({
         "message": "Pattern translated to English.",
+        "pattern": pattern.to_dict(current_user_id=user_id),
+    }), 200
+
+
+RETRANSLATE_FIELDS = ("title", "materials", "abbreviations")
+
+
+@patterns_bp.route("/<int:pattern_id>/retranslate", methods=["POST"])
+@limiter.limit("30 per hour")
+def retranslate_pattern(pattern_id):
+    """
+    Translate again only some lines of an existing translation: the lines
+    an edit left untranslated (Pattern.translation_stale -- the AI didn't
+    answer when the edit was saved), plus any whole parts or fields the
+    editor asks for. Everything else in the translation stays as it is.
+    The translation is marked not reviewed, since the AI wrote these lines.
+    ---
+    tags: [Patterns]
+    parameters:
+      - in: path
+        name: pattern_id
+        type: integer
+        required: true
+      - in: body
+        name: body
+        schema:
+          type: object
+          required: [lang]
+          properties:
+            lang: {type: string, enum: [he, en], description: Which translation}
+            parts:
+              type: array
+              items: {type: string}
+              description: Instruction parts (by their original name) to translate again in full
+            fields:
+              type: array
+              items: {type: string, enum: [title, materials, abbreviations]}
+    responses:
+      200:
+        description: Done -- the pattern, and how many lines were translated
+      400:
+        description: Bad lang, parts or fields, or no such translation
+      403:
+        description: Not allowed to edit this pattern
+      502:
+        description: The AI didn't answer; nothing changed
+    """
+    user_id, error = _require_login()
+    if error:
+        return error
+
+    user = User.query.get(user_id)
+    pattern = Pattern.query.get_or_404(pattern_id)
+    if not _can_edit(user, pattern):
+        return jsonify({
+            "error": "You don't have permission to edit this pattern.",
+            "code": "edit_forbidden",
+        }), 403
+
+    data = request.get_json(silent=True) or {}
+    lang = data.get("lang")
+    parts = data.get("parts") or []
+    fields = data.get("fields") or []
+    if lang not in ("he", "en"):
+        return jsonify({"error": "lang must be he or en.", "code": "invalid_lang"}), 400
+    if (
+        not isinstance(parts, list) or not all(isinstance(p, str) for p in parts)
+        or not isinstance(fields, list) or not all(f in RETRANSLATE_FIELDS for f in fields)
+    ):
+        return jsonify({"error": "parts and fields must be lists of names.", "code": "invalid_retranslate"}), 400
+    if getattr(pattern, f"title_{lang}") is None:
+        return jsonify({"error": "This pattern has no translation in that language.", "code": "no_translation"}), 400
+    unknown = [p for p in parts if p not in (pattern.instructions or {})]
+    if unknown:
+        return jsonify({"error": f"No such part: {unknown[0]}", "code": "invalid_retranslate"}), 400
+
+    original = {
+        "title": pattern.title,
+        "materials": pattern.materials,
+        "abbreviations": pattern.abbreviations,
+        "instructions": pattern.instructions or {},
+    }
+    current = {
+        "title": getattr(pattern, f"title_{lang}"),
+        "materials": getattr(pattern, f"materials_{lang}"),
+        "abbreviations": getattr(pattern, f"abbreviations_{lang}"),
+        "instructions": getattr(pattern, f"instructions_{lang}") or {},
+    }
+    try:
+        content, stale, count = retranslate(
+            lang, original, current, (pattern.translation_stale or {}).get(lang), parts, fields
+        )
+    except translation.TranslationError as exc:
+        current_app.logger.error("Retranslating lines of pattern %s failed: %s", pattern.id, exc)
+        return jsonify({
+            "error": "We couldn't translate these lines right now. Please try again in a moment.",
+            "code": "translation_error",
+        }), 502
+
+    if count:
+        setattr(pattern, f"title_{lang}", content["title"])
+        setattr(pattern, f"materials_{lang}", content["materials"])
+        setattr(pattern, f"abbreviations_{lang}", content["abbreviations"])
+        setattr(pattern, f"instructions_{lang}", content["instructions"])
+        flag_modified(pattern, f"instructions_{lang}")
+        setattr(pattern, "translation_reviewed" if lang == "he" else "translation_en_reviewed", False)
+    _set_stale(pattern, {lang: stale})
+    db.session.commit()
+
+    return jsonify({
+        "message": f"Translated {count} lines.",
+        "translated": count,
         "pattern": pattern.to_dict(current_user_id=user_id),
     }), 200
 

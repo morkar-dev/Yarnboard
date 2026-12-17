@@ -70,7 +70,7 @@ build-check:
 # so this never touches the real local dev DB -- and against real dev
 # servers on the normal 5001/5173 ports, so don't run this at the same
 # time as `make dev`. RATELIMIT_ENABLED is deliberately left at its
-# default (on) -- e2e/z-rate-limit.spec.ts needs it. RESEND_*/GEMINI_API_KEY
+# default (on) -- e2e/z-rate-limit.spec.ts needs it. RESEND_*/GEMINI_API_KEY/GROQ_API_KEY
 # are explicitly blanked, not just left unset -- wsgi.py's load_dotenv()
 # would otherwise pull real keys from backend/.env (python-dotenv never
 # overrides a var already present in the environment, even an empty one),
@@ -81,11 +81,11 @@ build-check:
 e2e:
 	@rm -f backend/instance/e2e.db backend.log frontend.log
 	@cd backend && DATABASE_URL=sqlite:///e2e.db FLASK_ENV=development \
-	    RESEND_ONBOARDING= RESEND_NOTIFICATIONS= RESEND_NEWSLETTER= GEMINI_API_KEY= \
+	    RESEND_ONBOARDING= RESEND_NOTIFICATIONS= RESEND_NEWSLETTER= GEMINI_API_KEY= GROQ_API_KEY= \
 	    .venv/bin/flask --app wsgi seed-e2e
 	@trap 'kill 0' EXIT INT TERM; \
 	( cd backend && DATABASE_URL=sqlite:///e2e.db FLASK_ENV=development CORS_ORIGINS=http://localhost:5173 \
-	    RESEND_ONBOARDING= RESEND_NOTIFICATIONS= RESEND_NEWSLETTER= GEMINI_API_KEY= \
+	    RESEND_ONBOARDING= RESEND_NOTIFICATIONS= RESEND_NEWSLETTER= GEMINI_API_KEY= GROQ_API_KEY= \
 	    .venv/bin/flask --app wsgi run --port 5001 > ../backend.log 2>&1 & ) ; \
 	( cd frontend && VITE_API_BASE_URL=http://localhost:5001 npm run dev > ../frontend.log 2>&1 & ) ; \
 	echo "Waiting for backend/frontend..."; \
@@ -151,7 +151,7 @@ audit-local:
 	@cd backend && DATABASE_URL=sqlite:///audit.db FLASK_ENV=development .venv/bin/flask --app wsgi seed-e2e > /dev/null 2>&1
 	@trap 'lsof -ti :$(AUDIT_LOCAL_PORT) -ti :$(AUDIT_LOCAL_API_PORT) | xargs kill 2>/dev/null; rm -f backend/instance/audit.db' EXIT INT TERM; \
 	( cd backend && DATABASE_URL=sqlite:///audit.db FLASK_ENV=development CORS_ORIGINS=http://localhost:$(AUDIT_LOCAL_PORT) \
-	    RESEND_ONBOARDING= RESEND_NOTIFICATIONS= RESEND_NEWSLETTER= GEMINI_API_KEY= \
+	    RESEND_ONBOARDING= RESEND_NOTIFICATIONS= RESEND_NEWSLETTER= GEMINI_API_KEY= GROQ_API_KEY= \
 	    .venv/bin/flask --app wsgi run --port $(AUDIT_LOCAL_API_PORT) > /dev/null 2>&1 & ) ; \
 	( npx -y wrangler@4 dev --port $(AUDIT_LOCAL_PORT) > /dev/null 2>&1 & ) ; \
 	for i in $$(seq 1 60); do curl -sf http://localhost:$(AUDIT_LOCAL_API_PORT)/api/health > /dev/null && break; sleep 1; done; \
