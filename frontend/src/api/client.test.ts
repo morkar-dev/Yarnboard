@@ -5,6 +5,7 @@ import {
   fetchProfile,
   importStitchFiddleLink,
   login,
+  logout,
   previewPatternFromUpload,
   saveStitchFiddleLink,
   uploadPatternPhoto,
@@ -20,6 +21,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("session calls", () => {
+  it("holds a logout back until a profile check in flight has answered", async () => {
+    // jsdom has no Web Locks; this is the one behavior relied on.
+    let last: Promise<unknown> = Promise.resolve();
+    vi.stubGlobal("navigator", {
+      locks: { request: (_name: string, call: () => Promise<unknown>) => (last = last.then(call, call)) },
+    });
+    let answerProfile!: (response: unknown) => void;
+    const ok = { ok: true, status: 200, json: () => Promise.resolve({}) };
+    const fetchMock = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((resolve) => (answerProfile = resolve)))
+      .mockResolvedValue(ok);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const profile = fetchProfile();
+    const loggedOut = logout();
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    answerProfile(ok);
+    await Promise.all([profile, loggedOut]);
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/api\/logout$/);
+  });
+});
+
 describe("api client request wrapper", () => {
   it("stringifies JSON bodies and sets a JSON Content-Type header", async () => {
     const fetchMock = stubFetchResolvingTo({
@@ -28,11 +55,15 @@ describe("api client request wrapper", () => {
       json: () => Promise.resolve({ message: "Login successful", username: "jane" }),
     });
 
-    await login("jane@example.com", "hunter2222");
+    await login("jane@example.com", "hunter2222", true);
 
     const [, options] = fetchMock.mock.calls[0];
     expect(options.headers).toMatchObject({ "Content-Type": "application/json" });
-    expect(JSON.parse(options.body)).toEqual({ email: "jane@example.com", password: "hunter2222" });
+    expect(JSON.parse(options.body)).toEqual({
+      email: "jane@example.com",
+      password: "hunter2222",
+      remember: true,
+    });
   });
 
   it("leaves FormData bodies (file uploads) without a manual Content-Type header", async () => {

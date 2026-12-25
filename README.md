@@ -105,6 +105,10 @@ hot-reload -- see Local setup below.
   cross-site cookie workaround needed (see `backend/app/config.py`). CORS
   is still enabled for local dev, where Vite and Flask really are
   separate origins.
+  Without "Remember me" the cookie ends with the browser session; with it,
+  it lasts 30 days, renewed while the account is in use, for at most 180
+  days per login. Changing the password or deleting the account ends every
+  session of that account (see `backend/app/utils.py`).
 - **Security**: login, register, and resend-verification are rate
   limited per IP (Flask-Limiter); the app refuses to start in production
   if `SECRET_KEY` is left at its insecure default; passwords must be at

@@ -4,6 +4,7 @@ import PatternChecklist from "./PatternChecklist";
 import * as api from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import type { InstructionsMap, User } from "../types/models";
+import { getGuestProgress, setGuestStep } from "../utils/guestProgress";
 
 vi.mock("../context/AuthContext", () => ({
   useAuth: vi.fn(),
@@ -11,10 +12,11 @@ vi.mock("../context/AuthContext", () => ({
 
 const loggedInUser: User = { id: 1, username: "jane", email: "jane@example.com", is_admin: false };
 
-function mockAuth(user: User | null) {
+function mockAuth(user: User | null, restoring = false) {
   vi.mocked(useAuth).mockReturnValue({
     user,
-    loading: false,
+    loading: restoring,
+    restoring,
     login: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
@@ -34,6 +36,30 @@ beforeEach(() => {
 });
 
 describe("PatternChecklist", () => {
+  it("is read-only until a returning user's login is known, then saves to the account", async () => {
+    mockAuth(null, true);
+    const toggleSpy = vi.spyOn(api, "toggleProgress").mockResolvedValue({ completed_steps: {} });
+    const { rerender } = render(<PatternChecklist patternId={5} instructions={instructions} />);
+    expect(screen.getByLabelText("Cast on 10.")).toBeDisabled();
+
+    mockAuth(loggedInUser);
+    rerender(<PatternChecklist patternId={5} instructions={instructions} />);
+    fireEvent.click(screen.getByLabelText("Cast on 10."));
+    await waitFor(() => expect(toggleSpy).toHaveBeenCalledWith(5, "Part 1", 0, true));
+    expect(getGuestProgress(5)).toEqual({});
+  });
+
+  it("shows this browser's guest progress if the login turns out to have ended", () => {
+    setGuestStep(5, "Part 1", 0, true);
+    mockAuth(null, true);
+    const { rerender } = render(<PatternChecklist patternId={5} instructions={instructions} />);
+    expect(screen.getByLabelText("Cast on 10.")).not.toBeChecked();
+
+    mockAuth(null);
+    rerender(<PatternChecklist patternId={5} instructions={instructions} />);
+    expect(screen.getByLabelText("Cast on 10.")).toBeChecked();
+  });
+
   it("optimistically checks a step and persists it via toggleProgress", async () => {
     const toggleSpy = vi.spyOn(api, "toggleProgress").mockResolvedValue({ completed_steps: {} });
     render(<PatternChecklist patternId={5} instructions={instructions} />);

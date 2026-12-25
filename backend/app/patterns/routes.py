@@ -40,7 +40,7 @@ import uuid
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
+from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, PatternViewer, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..translation_sync import drop_corrected, retranslate, stale_to_dict, sync_translation
 from ..scraper import (
@@ -1735,6 +1735,9 @@ def acknowledge_pattern_update(pattern_id):
     if progress and progress.pattern_version < pattern.instructions_version:
         progress.completed_steps = {}
         progress.pattern_version = pattern.instructions_version
+        # Dismissing the banner isn't working on the pattern: write the old
+        # time back so onupdate doesn't move it up the "Last used" list.
+        flag_modified(progress, "updated_at")
         db.session.commit()
 
     return jsonify({"message": "Acknowledged."}), 200
@@ -1907,10 +1910,12 @@ def library_patterns():
     Admins get the same list as anyone else: other users' private
     patterns they could open as admins aren't part of their library.
 
-    Each item adds two per-viewer fields to Pattern.to_dict():
+    Each item adds three per-viewer fields to Pattern.to_dict():
       - access: "mine" (you uploaded it), "shared" (someone shared it with
         you) or "public" (in the community, not yours)
       - is_saved: whether it's in your saved list (always false for guests)
+      - last_used_at: when you last ticked a step or marked a chart cell
+        on it (ISO, UTC), or null -- see PatternViewer.last_used_at
 
     `q` (optional) narrows the list like /community's search;
     `difficulty`, `craft` and `category` (optional, one value each) keep
@@ -1980,6 +1985,8 @@ def library_patterns():
         }), 400
     patterns = query.options(_with_uploader()).order_by(*_LIBRARY_SORTS[sort]()).all()
 
+    viewer = PatternViewer(user_id, patterns)
+
     def item(pattern: Pattern, data: dict) -> dict:
         if user and pattern.uploader_id == user.id:
             data["access"] = "mine"
@@ -1988,9 +1995,12 @@ def library_patterns():
         else:
             data["access"] = "public"
         data["is_saved"] = pattern.id in saved_ids
+        last_used_at = viewer.last_used_at(pattern)
+        data["last_used_at"] = last_used_at.isoformat() if last_used_at else None
         return data
 
-    return jsonify([item(p, data) for p, data in zip(patterns, Pattern.list_to_dicts(patterns, user_id))]), 200
+    dicts = Pattern.list_to_dicts(patterns, user_id, viewer=viewer)
+    return jsonify([item(p, data) for p, data in zip(patterns, dicts)]), 200
 
 
 def _library_scope(user: User | None):

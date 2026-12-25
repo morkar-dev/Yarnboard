@@ -108,7 +108,7 @@ def test_a_list_shows_the_same_as_each_patterns_own_page(client, app, viewer_id)
     items = client.get("/api/patterns/library").get_json()
     for item in items:
         page = client.get(f"/api/patterns/{item['id']}").get_json()
-        assert {k: v for k, v in item.items() if k not in ("access", "is_saved")} == page
+        assert {k: v for k, v in item.items() if k not in ("access", "is_saved", "last_used_at")} == page
 
     by_title = {item["title"]: item for item in items}
     shared = by_title["P0"]
