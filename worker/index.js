@@ -32,6 +32,11 @@
  * that pattern's own title, description and photo. Real visitors are
  * never delayed by an API call for this.
  *
+ * Its third job is keeping the site on one address (redirectToWww): the
+ * session cookie and localStorage belong to one exact host, so serving the
+ * app on both yarnboard.net and www.yarnboard.net made someone logged in on
+ * one look logged out on the other.
+ *
  * wrangler.jsonc's `run_worker_first: ["/*", "!/assets/*"]` sends every
  * request except the built JS/CSS through this script; anything that
  * isn't an HTML page (robots.txt, images, ...) passes through unchanged.
@@ -46,6 +51,39 @@ const PATTERN_PAGE = /^\/pattern\/(\d+)\/?$/;
 // crawler then gets the plain page rather than waiting on it.
 const PREVIEW_API_TIMEOUT_MS = 5000;
 const DESCRIPTION_MAX = 200;
+
+const BARE_HOST = "yarnboard.net";
+const WWW_HOST = "www.yarnboard.net";
+
+/**
+ * A permanent redirect from the bare domain to the same path and query on
+ * www, or null if this request should be served here (any other host:
+ * www itself, workers.dev, previews, localhost).
+ *
+ * /api/* is never redirected: a page still open on the bare domain calls it
+ * with fetch(), and following a redirect to another origin fails CORS. Such
+ * a page keeps working (its /assets/* never reach this script either) and
+ * moves to www on its next load.
+ */
+function redirectToWww(request, url) {
+  if (url.hostname !== BARE_HOST || url.pathname.startsWith("/api/")) return null;
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const target = new URL(url);
+  target.protocol = "https:";
+  target.host = WWW_HOST;
+  return new Response(null, {
+    status: 301,
+    headers: {
+      Location: target.href,
+      // Browsers may otherwise keep a 301 indefinitely, which would make
+      // this impossible to undo or change for past visitors.
+      "Cache-Control": "public, max-age=3600",
+      // frontend/public/_headers only covers static assets. Repeated here
+      // because includeSubDomains counts only when the bare domain sends it.
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    },
+  });
+}
 
 function apiHeaders(request, env) {
   const headers = new Headers(request.headers);
@@ -248,6 +286,9 @@ async function servePage(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    const redirect = redirectToWww(request, url);
+    if (redirect) return redirect;
 
     if (!url.pathname.startsWith("/api/")) {
       return servePage(request, env, url);
