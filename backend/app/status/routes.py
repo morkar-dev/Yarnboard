@@ -98,13 +98,18 @@ def _read(query):
         return query()
 
 
-def _require_admin():
+def _current_user_is_admin():
+    """True or False, or None if nobody is logged in."""
     user_id = get_current_user_id()
     if not user_id:
-        return jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401
+        return None
+    # Just the flag: loading the User would load their saved patterns too.
+    return db.session.execute(select(User.is_admin).where(User.id == user_id)).scalar()
+
+
+def _require_admin():
     try:
-        # Just the flag: loading the User would load their saved patterns too.
-        is_admin = _read(lambda: db.session.execute(select(User.is_admin).where(User.id == user_id)).scalar())
+        is_admin = _read(_current_user_is_admin)
     except SQLAlchemyError:
         # Can't tell who's asking, so nothing is shown -- the other site's
         # page still can.

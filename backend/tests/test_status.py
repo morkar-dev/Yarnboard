@@ -231,8 +231,8 @@ def test_database_numbers_are_reused_for_a_minute(admin):
     admin.get("/api/admin/status")
     event.remove(db.engine, "before_cursor_execute", listener)
 
-    assert first == 6  # who's asking, plus the report's five
-    assert len(statements) - first == 1  # only who's asking
+    assert first == 8  # three to check who's asking, plus the report's five
+    assert len(statements) - first == 3  # only who's asking
 
 
 def test_database_down_is_reported_to_the_other_site(client, monkeypatch):
@@ -251,12 +251,16 @@ def test_database_down_is_reported_to_the_other_site(client, monkeypatch):
     assert "hunter2" not in response.get_data(as_text=True)
 
 
-def test_database_down_shows_nothing_to_an_unchecked_visitor(admin, monkeypatch):
-    def fail(*args, **kwargs):
+def test_database_down_shows_nothing_to_an_unchecked_visitor(admin):
+    def fail(*args):
         raise status_routes.SQLAlchemyError("down")
 
-    monkeypatch.setattr(status_routes.db.session, "execute", fail, raising=False)
-    response = admin.get("/api/admin/status")
+    # At the driver, so it covers every way of querying, the login check's too.
+    event.listen(db.engine, "before_cursor_execute", fail)
+    try:
+        response = admin.get("/api/admin/status")
+    finally:
+        event.remove(db.engine, "before_cursor_execute", fail)
 
     assert response.status_code == 503
     assert response.get_json()["code"] == "database_down"
