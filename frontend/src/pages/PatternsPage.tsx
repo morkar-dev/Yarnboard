@@ -11,7 +11,8 @@
  * `?category=`), the book filter (`?book=`, offered once any pattern in
  * the list names a book) and `?sort=`, which everyone gets. `?show=` picks whose
  * patterns to list, applied here; guests don't get it -- everything they
- * can see is public. */
+ * can see is public. `?show=used` lists the patterns this user has worked
+ * on, most recently used first unless they pick another sort. */
 import { useEffect, useState } from "react";
 import { Alert, Button, Col, Form, Nav, Row, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
@@ -24,7 +25,7 @@ import { isTagValue, PATTERN_TAGS, TAG_FIELDS, type TagField } from "../utils/pa
 
 const SORTS = ["newest", "oldest", "title", "difficulty"] as const;
 
-export const FILTERS = ["all", "public", "mine", "shared", "saved"] as const;
+export const FILTERS = ["all", "public", "mine", "shared", "saved", "used"] as const;
 export type Filter = (typeof FILTERS)[number];
 
 function isFilter(value: string | null): value is Filter {
@@ -41,9 +42,18 @@ function matchesFilter(pattern: Pattern, filter: Filter): boolean {
       return pattern.access === "shared";
     case "saved":
       return Boolean(pattern.is_saved);
+    case "used":
+      return Boolean(pattern.last_used_at);
     default:
       return true;
   }
+}
+
+/** Most recently used first. The API's timestamps all share one ISO format,
+ * so they compare as text. */
+function byLastUsed(a: Pattern, b: Pattern): number {
+  const [x, y] = [a.last_used_at ?? "", b.last_used_at ?? ""];
+  return x === y ? 0 : x < y ? 1 : -1;
 }
 
 export default function PatternsPage() {
@@ -62,7 +72,11 @@ export default function PatternsPage() {
     }),
   ) as Record<TagField, string>;
   const sortParam = searchParams.get("sort");
-  const sort = SORTS.includes(sortParam as (typeof SORTS)[number]) ? sortParam! : "newest";
+  // "Last used" has its own order, which only makes sense there, so it's
+  // that filter's default and isn't offered (or sent to the API) elsewhere.
+  const defaultSort = filter === "used" ? "used" : "newest";
+  const sort = SORTS.includes(sortParam as (typeof SORTS)[number]) ? sortParam! : defaultSort;
+  const apiSort = sort === "newest" || sort === "used" ? "" : sort;
   const book = (searchParams.get("book") ?? "").trim();
   const hasTagFilter = TAG_FIELDS.some((field) => tags[field]) || Boolean(book);
   const [books, setBooks] = useState<string[]>([]);
@@ -86,7 +100,7 @@ export default function PatternsPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchLibrary({ q: query, ...tags, book, sort: sort === "newest" ? "" : sort })
+    fetchLibrary({ q: query, ...tags, book, sort: apiSort })
       .then((result) => {
         if (!cancelled) setPatterns(result);
       })
@@ -97,7 +111,7 @@ export default function PatternsPage() {
       cancelled = true;
     };
     // The list depends on who's logged in, not just the search.
-  }, [query, tags.difficulty, tags.craft, tags.category, book, sort, user?.id]);
+  }, [query, tags.difficulty, tags.craft, tags.category, book, apiSort, user?.id]);
 
   /** Set (or, for an empty value, drop) one URL parameter, keeping the rest. */
   function setParam(key: string, value: string) {
@@ -108,7 +122,12 @@ export default function PatternsPage() {
   }
 
   function selectFilter(next: Filter) {
-    setParam("show", next === "all" ? "" : next);
+    const params = new URLSearchParams(searchParams);
+    if (next === "all") params.delete("show");
+    else params.set("show", next);
+    // Always open "Last used" most recent first, whatever sort was on.
+    if (next === "used") params.delete("sort");
+    setSearchParams(params);
   }
 
   function clearTagFilters() {
@@ -126,6 +145,7 @@ export default function PatternsPage() {
   }
 
   const shown = patterns.filter((p) => matchesFilter(p, filter));
+  if (sort === "used") shown.sort(byLastUsed);
   const clearSearchParams = new URLSearchParams(searchParams);
   clearSearchParams.delete("q");
   const clearSearchTo = `/patterns${clearSearchParams.size ? `?${clearSearchParams}` : ""}`;
@@ -205,9 +225,9 @@ export default function PatternsPage() {
             <Form.Select
               size="sm"
               value={sort}
-              onChange={(e) => setParam("sort", e.target.value === "newest" ? "" : e.target.value)}
+              onChange={(e) => setParam("sort", e.target.value === defaultSort ? "" : e.target.value)}
             >
-              {SORTS.map((value) => (
+              {(filter === "used" ? ["used", ...SORTS] : SORTS).map((value) => (
                 <option key={value} value={value}>
                   {t(`patterns.sort.${value}`)}
                 </option>
@@ -229,7 +249,11 @@ export default function PatternsPage() {
         <>
           {shown.length === 0 && !query && (
             <p className="text-muted">
-              {filter === "all" && !user && !hasTagFilter ? t("patterns.empty") : t("patterns.emptyFiltered")}
+              {filter === "all" && !user && !hasTagFilter
+                ? t("patterns.empty")
+                : filter === "used" && !hasTagFilter
+                  ? t("patterns.emptyUsed")
+                  : t("patterns.emptyFiltered")}
               {filter === "mine" && (
                 <>
                   {" "}

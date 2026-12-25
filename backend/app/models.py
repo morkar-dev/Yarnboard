@@ -305,12 +305,13 @@ class Pattern(db.Model):
         return bool(self.photo_data)
 
     @classmethod
-    def list_to_dicts(cls, patterns, current_user_id=None) -> list[dict]:
+    def list_to_dicts(cls, patterns, current_user_id=None, viewer=None) -> list[dict]:
         """to_dict() for a whole list, with what it needs from other tables
         looked up once for all of them rather than once per pattern --
-        each query is a slow round trip to the hosted database."""
+        each query is a slow round trip to the hosted database. Pass
+        `viewer` if you already built one for these patterns."""
         patterns = list(patterns)
-        viewer = PatternViewer(current_user_id, patterns)
+        viewer = viewer or PatternViewer(current_user_id, patterns)
         # Keeps the uploaders in the session, so each pattern.uploader
         # below finds its user there instead of querying for it.
         missing = {p.uploader_id for p in patterns if "uploader" in db.inspect(p).unloaded}
@@ -481,6 +482,13 @@ class PatternViewer:
         """Mirrors patterns/routes.py's _can_edit: uploader/admin, or an
         edit-level PatternShare grant."""
         return self.can_manage(pattern) or pattern.id in self.editable_ids
+
+    def last_used_at(self, pattern):
+        """When the viewer last worked on this pattern: ticked, unticked or
+        cleared checklist steps, or changed their chart marks. None if they
+        never did (just opening a pattern isn't recorded)."""
+        rows = (self.progress.get(pattern.id), self.chart_progress.get(pattern.id))
+        return max((row.updated_at for row in rows if row and row.updated_at), default=None)
 
     def chart_marks(self, pattern) -> list[int]:
         """The marked chart cells, or [] when there are none, the viewer is
