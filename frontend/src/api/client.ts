@@ -655,3 +655,52 @@ export function saveWeeklyDraft(draft: NewsletterDraft) {
 export function cancelWeeklyDraft() {
   return request<{ cancelled: boolean }>("/api/admin/newsletter/weekly-draft", { method: "DELETE" });
 }
+
+export type StatusLevel = "ok" | "warn" | "bad";
+
+export interface RouteTiming {
+  route: string;
+  typical_ms: number;
+  slow_ms: number;
+  requests: number;
+}
+
+/** One site's health, as counted by backend/app/status/routes.py. The
+ * database's numbers are null when it couldn't be read. */
+export interface SiteReport {
+  level: StatusLevel;
+  problems: { level: StatusLevel; code: string; count?: number; ms?: number }[];
+  checked_at: string;
+  started_at: string;
+  database: { ok: boolean; ms: number | null };
+  counts: {
+    users: number;
+    verified_users: number;
+    patterns: number;
+    public_patterns: number;
+    patterns_7d: number;
+    patterns_30d: number;
+    signups?: { last_7d: number; last_30d: number };
+  } | null;
+  events: { kind: string; name: string; detail: string; last_24h: number; last_7d: number; last_seen: string }[] | null;
+  newsletter: { subscribers: number; last_sent_at: string | null; draft_waiting_since: string | null } | null;
+  speed: { library: RouteTiming | null; slowest: RouteTiming[] };
+  settings: Record<string, boolean>;
+  worker_secret: "accepted" | "rejected" | "unknown" | "not_set";
+}
+
+export type OtherSiteStatus =
+  | { state: "ok"; report: SiteReport }
+  | { state: "not_configured" | "refused" }
+  | { state: "unreachable"; reason: string };
+
+/** Admin only: the health of the site this page is on. */
+export function fetchSiteStatus() {
+  return request<SiteReport>("/api/admin/status");
+}
+
+/** Admin only: the health of the other site (dev from production, and the
+ * other way round), fetched by this site's server. */
+export function fetchOtherSiteStatus() {
+  return request<OtherSiteStatus>("/api/admin/status/other");
+}

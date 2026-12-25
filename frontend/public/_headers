@@ -8,9 +8,10 @@
 # it for i18n/direction.ts's <style> (Bootstrap RTL) and React style props.
 # img-src allows any https: image because scraped patterns keep their
 # original site's photo URL; data: and blob: cover Bootstrap's inline
-# SVGs and photo previews before upload.
+# SVGs and photo previews before upload. connect-src allows GitHub's API
+# for the admin status page, which reads this public repo's workflow runs.
 /*
-    Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+    Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
     Strict-Transport-Security: max-age=31536000; includeSubDomains
     Cross-Origin-Opener-Policy: same-origin
     X-Frame-Options: DENY

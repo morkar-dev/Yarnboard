@@ -96,11 +96,15 @@ def create_app(config_overrides: dict | None = None):
     from .patterns.routes import patterns_bp
     from .stitch_fiddle.routes import stitch_fiddle_bp
     from .newsletter.routes import newsletter_bp
+    from .status.recorder import install as install_status_recorder
+    from .status.routes import status_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(patterns_bp)
     app.register_blueprint(stitch_fiddle_bp)
     app.register_blueprint(newsletter_bp)
+    app.register_blueprint(status_bp)
+    install_status_recorder(app)
 
     @app.cli.command("init-db")
     def init_db():
