@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { AUTH_FILE, SMOKE_BASE_URL } from "./e2e-smoke/fixtures";
+import { AUTH_FILE, SMOKE_BASE_URL, SMOKE_USER_AGENT } from "./e2e-smoke/fixtures";
 
 /**
  * Smoke tests against a deployed site -- see e2e-smoke/fixtures.ts.
@@ -31,5 +31,5 @@ export default defineConfig({
     trace: process.env.CI ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], userAgent: SMOKE_USER_AGENT } }],
 });

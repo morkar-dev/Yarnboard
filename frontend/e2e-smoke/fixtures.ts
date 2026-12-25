@@ -48,3 +48,12 @@ export const STATE_FILE = path.join(__dirname, ".state.json");
 export const PHOTO_FILE = path.join(__dirname, "pattern-photo.jpg");
 
 export const SMOKE_PATTERN_TITLE = "Smoke test pattern (automated, safe to ignore)";
+
+/**
+ * What the smoke tests call themselves, in the browser page and in direct
+ * API calls. Playwright's "Desktop Chrome" device claims to be an ordinary
+ * Chrome on Windows; coming from GitHub's runners, Cloudflare's Bot Fight
+ * Mode answered that on www.yarnboard.net with a 403 "Just a moment..."
+ * bot check.
+ */
+export const SMOKE_USER_AGENT = "Playwright (Yarnboard smoke tests)";
