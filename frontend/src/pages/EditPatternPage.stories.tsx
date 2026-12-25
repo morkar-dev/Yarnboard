@@ -65,7 +65,7 @@ export const NoPermission: Story = {
 export const NotFound: Story = {
   parameters: { msw: { handlers: { pattern: patternNotFound } } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(t("editPattern.notFound"))).toBeInTheDocument();
+    await expect(await canvas.findByText(t("patternDetail.notFound"))).toBeInTheDocument();
   },
 };
 

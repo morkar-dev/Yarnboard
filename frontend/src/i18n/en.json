@@ -286,6 +286,11 @@
     "deleteMaterialAria": "Delete material {{number}}",
     "stepAria": "Step {{number}} of \"{{part}}\""
   },
+  "patternLoad": {
+    "retrying": "Can't load this pattern right now. Trying again...",
+    "failed": "We couldn't load this pattern. Check your connection and try again.",
+    "tryAgain": "Try again"
+  },
   "patternDetail": {
     "edit": "Edit",
     "materials": "Materials",
@@ -384,7 +389,6 @@
     "saving": "Saving...",
     "saveFailed": "Could not save changes.",
     "permissionDenied": "You don't have permission to edit this pattern.",
-    "notFound": "Pattern not found.",
     "translationHeadingHe": "Hebrew translation",
     "translationHeadingEn": "English translation",
     "translationNotYetAvailable": "This pattern hasn't been translated yet - visit the pattern's detail page to translate it, then come back here to review/correct it.",

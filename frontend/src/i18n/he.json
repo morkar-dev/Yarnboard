@@ -287,6 +287,11 @@
     "deleteMaterialAria": "מחיקת חומר {{number}}",
     "stepAria": "שלב {{number}} מתוך \"{{part}}\""
   },
+  "patternLoad": {
+    "retrying": "לא ניתן לטעון את הדוגמית כרגע. מנסים שוב...",
+    "failed": "לא הצלחנו לטעון את הדוגמית. בדקו את החיבור לאינטרנט ונסו שוב.",
+    "tryAgain": "לנסות שוב"
+  },
   "patternDetail": {
     "edit": "עריכה",
     "materials": "חומרים",
@@ -385,7 +390,6 @@
     "saving": "שומר...",
     "saveFailed": "לא ניתן היה לשמור את השינויים.",
     "permissionDenied": "אין לכם הרשאה לערוך את הדוגמית הזו.",
-    "notFound": "הדוגמית לא נמצאה.",
     "translationHeadingHe": "תרגום לעברית",
     "translationHeadingEn": "תרגום לאנגלית",
     "translationNotYetAvailable": "הדוגמית הזו עדיין לא תורגמה - בקרו בדף הדוגמית כדי לתרגם אותה, ואז חִזרו לכאן כדי לבדוק/לתקן.",
