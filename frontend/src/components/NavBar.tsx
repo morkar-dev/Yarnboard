@@ -8,7 +8,7 @@ import NavSearch from "./NavSearch";
 import NotificationBell from "./NotificationBell";
 
 export default function NavBar() {
-  const { user, logout } = useAuth();
+  const { user, restoring, logout } = useAuth();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   // The home page is every visitor's first stop, logged in or not (see
@@ -88,15 +88,20 @@ export default function NavBar() {
                     {t("nav.notificationSettings")}
                   </NavDropdown.Item>
                   {user.is_admin && (
-                    <NavDropdown.Item as={Link} to="/admin/newsletter">
-                      {t("nav.newsletter")}
-                    </NavDropdown.Item>
+                    <>
+                      <NavDropdown.Item as={Link} to="/admin/newsletter">
+                        {t("nav.newsletter")}
+                      </NavDropdown.Item>
+                      <NavDropdown.Item as={Link} to="/admin/status">
+                        {t("nav.status")}
+                      </NavDropdown.Item>
+                    </>
                   )}
                   <NavDropdown.Divider />
                   <NavDropdown.Item onClick={handleLogout}>{t("nav.logout")}</NavDropdown.Item>
                 </NavDropdown>
               </>
-            ) : (
+            ) : restoring ? null : (
               <>
                 <Nav.Link as={Link} to="/login">
                   {t("nav.login")}

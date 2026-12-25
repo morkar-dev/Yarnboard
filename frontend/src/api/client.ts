@@ -99,6 +99,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 // --- Auth -------------------------------------------------------------
 
+/**
+ * Runs the calls whose response can set or clear the session cookie one at
+ * a time, across all of this site's open tabs. Otherwise a profile check
+ * answered just after a logout could put a renewed cookie back.
+ */
+function withSessionLock<T>(call: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) return call();
+  return navigator.locks.request("yarnboard-session", call) as Promise<T>;
+}
+
 /** `guestProgress`, if given, is this browser's pre-login checklist
  * progress (see utils/guestProgress.ts's getAllGuestProgress) -- merged
  * into real UserPatternProgress rows for the new account server-side
@@ -119,15 +129,19 @@ export function register(
   });
 }
 
-export function login(email: string, password: string) {
-  return request<{ message: string; username: string }>("/api/login", {
-    method: "POST",
-    body: JSON.stringify({ email, password }),
-  });
+/** `remember` keeps the login after the browser closes (see
+ * backend/app/utils.py's start_session). */
+export function login(email: string, password: string, remember: boolean) {
+  return withSessionLock(() =>
+    request<{ message: string; username: string }>("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password, remember }),
+    }),
+  );
 }
 
 export function logout() {
-  return request<{ message: string }>("/api/logout", { method: "POST" });
+  return withSessionLock(() => request<{ message: string }>("/api/logout", { method: "POST" }));
 }
 
 export function verifyEmail(token: string) {
@@ -145,7 +159,7 @@ export function resendVerification(email: string) {
 }
 
 export function fetchProfile() {
-  return request<User>("/api/profile");
+  return withSessionLock(() => request<User>("/api/profile"));
 }
 
 // --- Patterns -----------------------------------------------------------
@@ -253,7 +267,7 @@ export function unsavePattern(patternId: number) {
 
 /** Every pattern this viewer can open -- public ones plus, when logged
  * in, their own uploads and patterns shared with them -- each with
- * `access` and `is_saved`, searched, filtered by tag and sorted as
+ * `access`, `is_saved` and `last_used_at`, searched, filtered by tag and sorted as
  * `options` says. See GET /api/patterns/library. */
 export function fetchLibrary(options: LibraryOptions = {}) {
   const params = new URLSearchParams();
@@ -640,4 +654,53 @@ export function saveWeeklyDraft(draft: NewsletterDraft) {
 /** Admin only: stop the waiting update, so nothing goes out this week. */
 export function cancelWeeklyDraft() {
   return request<{ cancelled: boolean }>("/api/admin/newsletter/weekly-draft", { method: "DELETE" });
+}
+
+export type StatusLevel = "ok" | "warn" | "bad";
+
+export interface RouteTiming {
+  route: string;
+  typical_ms: number;
+  slow_ms: number;
+  requests: number;
+}
+
+/** One site's health, as counted by backend/app/status/routes.py. The
+ * database's numbers are null when it couldn't be read. */
+export interface SiteReport {
+  level: StatusLevel;
+  problems: { level: StatusLevel; code: string; count?: number; ms?: number }[];
+  checked_at: string;
+  started_at: string;
+  database: { ok: boolean; ms: number | null };
+  counts: {
+    users: number;
+    verified_users: number;
+    patterns: number;
+    public_patterns: number;
+    patterns_7d: number;
+    patterns_30d: number;
+    signups?: { last_7d: number; last_30d: number };
+  } | null;
+  events: { kind: string; name: string; detail: string; last_24h: number; last_7d: number; last_seen: string }[] | null;
+  newsletter: { subscribers: number; last_sent_at: string | null; draft_waiting_since: string | null } | null;
+  speed: { library: RouteTiming | null; slowest: RouteTiming[] };
+  settings: Record<string, boolean>;
+  worker_secret: "accepted" | "rejected" | "unknown" | "not_set";
+}
+
+export type OtherSiteStatus =
+  | { state: "ok"; report: SiteReport }
+  | { state: "not_configured" | "refused" }
+  | { state: "unreachable"; reason: string };
+
+/** Admin only: the health of the site this page is on. */
+export function fetchSiteStatus() {
+  return request<SiteReport>("/api/admin/status");
+}
+
+/** Admin only: the health of the other site (dev from production, and the
+ * other way round), fetched by this site's server. */
+export function fetchOtherSiteStatus() {
+  return request<OtherSiteStatus>("/api/admin/status/other");
 }

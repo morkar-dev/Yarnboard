@@ -77,6 +77,9 @@ export interface Pattern {
   /** Only in GET /api/patterns/library's items: whether it's in this
    * viewer's saved list (always false for guests). */
   is_saved?: boolean;
+  /** Only in GET /api/patterns/library's items: when this viewer last
+   * ticked a step or marked a chart cell on it (ISO, UTC), or null. */
+  last_used_at?: string | null;
 }
 
 /** One user a pattern has been individually shared with (see POST/GET/

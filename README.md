@@ -105,6 +105,10 @@ hot-reload -- see Local setup below.
   cross-site cookie workaround needed (see `backend/app/config.py`). CORS
   is still enabled for local dev, where Vite and Flask really are
   separate origins.
+  Without "Remember me" the cookie ends with the browser session; with it,
+  it lasts 30 days, renewed while the account is in use, for at most 180
+  days per login. Changing the password or deleting the account ends every
+  session of that account (see `backend/app/utils.py`).
 - **Security**: login, register, and resend-verification are rate
   limited per IP (Flask-Limiter); the app refuses to start in production
   if `SECRET_KEY` is left at its insecure default; passwords must be at
@@ -278,6 +282,35 @@ Until 12:00 an admin can change it or stop it on the newsletter page. At
 page. Both runs need `NEWSLETTER_CRON_TOKEN` on the server and as a
 repository secret. The held draft lives in the `weekly_newsletter_draft`
 table: run `flask --app wsgi init-db` once on an existing database to add it.
+
+## Site status page
+
+Admins get **Site status** in the account menu (`/admin/status`): for
+production and dev, an overall "all fine / something is wrong", then
+errors, response times, settings, user and pattern counts, the newsletter,
+and the latest GitHub checks. The code is in `backend/app/status/` and
+`frontend/src/pages/AdminStatusPage.tsx`.
+
+- Each site reports on itself, and fetches the other's report server to
+  server with a token that never reaches the browser. If one site is down,
+  open the page on the other (you need an admin account on both).
+- Server errors, AI and email failures and sign-ups are counted by the hour
+  in the `stat_event` table: the route pattern or provider and the error
+  type, never messages, addresses or users. Error rows are deleted after 30
+  days. A worker killed by the timeout or a database outage can't be
+  counted; Render's log has those.
+- Response times are kept in memory, so they start over on every restart.
+- GitHub results are fetched by the browser from the public API (allowed in
+  `frontend/public/_headers`).
+
+Setup, on each site:
+
+1. Run `flask --app wsgi init-db` once to add the `stat_event` table. Until
+   then everything else works and the page says errors aren't recorded.
+2. On Render, set `STATUS_TOKEN` to a long random string, different on each
+   site, then point each at the other: `STATUS_PEER_URL` is the other
+   service's `https://...onrender.com` address and `STATUS_PEER_TOKEN` is
+   the other service's `STATUS_TOKEN`.
 
 ## GitLab CI
 
@@ -482,7 +515,12 @@ above, a `dev` push would silently overwrite the live prod Worker.
      proxy and brings back the Safari/iOS 401s.
 4. Add your custom domain to the **prod** project only (Cloudflare
    dashboard -> Workers project -> Custom Domains). Leave the dev project
-   on its `*.workers.dev` URL.
+   on its `*.workers.dev` URL. Add both the bare domain and `www`: the site
+   lives on `www.yarnboard.net`, and `worker/index.js` permanently redirects
+   pages on `yarnboard.net` there (`BARE_HOST` / `WWW_HOST` -- change them
+   for another domain), so there's one login cookie and one localStorage.
+   `/api/*` is deliberately not redirected, so pages still open on the bare
+   domain keep working. `make audit` checks both.
 
 ## Known limitations
 

@@ -24,7 +24,8 @@
     "searchSubmit": "Search",
     "searchOpen": "Open search",
     "newsletter": "Send newsletter",
-    "updates": "Updates"
+    "updates": "Updates",
+    "status": "Site status"
   },
   "home": {
     "welcome": "Welcome",
@@ -47,10 +48,13 @@
     "step3": "Stitch & check off"
   },
   "auth": {
+    "unreachable": "Can't reach Yarnboard right now. Trying again...",
     "login": {
       "title": "Log in",
       "emailLabel": "Email",
       "passwordLabel": "Password",
+      "rememberLabel": "Remember me",
+      "rememberHint": "Stay logged in on this device after closing the browser. Leave this off on a shared device.",
       "submit": "Log in",
       "submitting": "Logging in...",
       "failed": "Login failed.",
@@ -96,11 +100,14 @@
     "mine": "My uploads",
     "shared": "Shared with me",
     "saved": "Saved",
+    "used": "Last used",
     "empty": "No patterns have been published yet.",
     "emptyFiltered": "Nothing here yet.",
+    "emptyUsed": "Nothing here yet. Tick a step or mark a chart cell in a pattern, and it will show up here.",
     "submitOne": "Submit a pattern",
     "sort": {
       "label": "Sort by",
+      "used": "Last used",
       "newest": "Newest",
       "oldest": "Oldest",
       "title": "Title (A-Z)",
@@ -453,7 +460,8 @@
     "newsletter_send_failed": "Sending failed. Check the server log before trying again, so nobody gets it twice.",
     "invalid_unsubscribe_token": "This unsubscribe link isn't valid. Log in and turn off product updates in Notification settings.",
     "forbidden": "You don't have permission to do that.",
-    "no_translation": "This pattern has no translation in that language."
+    "no_translation": "This pattern has no translation in that language.",
+    "database_down": "The database isn't answering, so your login couldn't be checked. Open this page on the other site."
   },
   "unsubscribe": {
     "title": "Unsubscribe",
@@ -519,5 +527,133 @@
     "done_other": "Translated {{count}} lines.",
     "done_zero": "Nothing needed translating.",
     "failed": "Could not translate these lines."
+  },
+  "status": {
+    "title": "Site status",
+    "intro": "Production and dev at a glance. Problems come first.",
+    "adminOnly": "Only admins can see the site status.",
+    "refresh": "Check again",
+    "checkedAt": "Checked {{time}}",
+    "failed": "Couldn't read the status.",
+    "site": {
+      "production": "Production",
+      "dev": "Dev",
+      "local": "This computer",
+      "other": "Other site"
+    },
+    "level": {
+      "ok": "All fine",
+      "warn": "Needs a look",
+      "bad": "Something is wrong",
+      "unknown": "Not connected"
+    },
+    "other": {
+      "not_configured": "Not connected yet. Set STATUS_PEER_URL and STATUS_PEER_TOKEN on this site's server.",
+      "refused": "The other site refused the request. Check that its STATUS_TOKEN matches STATUS_PEER_TOKEN here.",
+      "unreachable": "Not responding ({{reason}}). If nobody used it recently it may be asleep: check again in a minute."
+    },
+    "problem": {
+      "database_down": "The database isn't answering.",
+      "database_slow": "The database is slow ({{ms}} ms).",
+      "events_unavailable": "Errors aren't being recorded. Run init-db to add the stat_event table.",
+      "server_error": "Server errors in the last 24 hours: {{count}}.",
+      "email_failed": "Emails that couldn't be sent in the last 24 hours: {{count}}.",
+      "ai_failed": "AI requests that failed in the last 24 hours: {{count}}.",
+      "ai_not_set": "No AI key is set.",
+      "email_onboarding_not_set": "Verification emails aren't set up, so new users can't verify.",
+      "email_notifications_not_set": "Notification emails aren't set up.",
+      "worker_secret_rejected": "The Cloudflare Worker's secret isn't accepted, so visitors share one login limit. Set the same PROXY_SHARED_SECRET on both.",
+      "worker_secret_not_set": "PROXY_SHARED_SECRET isn't set, so visitors share one login limit.",
+      "library_slow": "The pattern library is slow ({{ms}} ms).",
+      "newsletter_unfinished": "The last newsletter didn't finish sending.",
+      "draft_stale": "An old newsletter draft was never sent.",
+      "smoke_failed": "The latest smoke test of this site failed."
+    },
+    "section": {
+      "health": "Health",
+      "growth": "Users and patterns",
+      "newsletter": "Newsletter",
+      "errors": "Errors and failures",
+      "speed": "Response times",
+      "settings": "Settings",
+      "github": "GitHub checks"
+    },
+    "health": {
+      "server": "Server",
+      "up": "Up",
+      "down": "Down",
+      "runningSince": "Running since",
+      "database": "Database",
+      "ms": "{{ms}} ms",
+      "library": "Pattern library",
+      "libraryValue": "{{typical}} ms typical, {{slow}} ms slow",
+      "noSamples": "No visits since the server started"
+    },
+    "growth": {
+      "users": "Users",
+      "verified": "Verified",
+      "patterns": "Patterns",
+      "public": "Public",
+      "newUsers": "New users, 7 / 30 days",
+      "newPatterns": "New patterns, 7 / 30 days",
+      "signupNote": "New users are counted from when this page was added."
+    },
+    "newsletter": {
+      "subscribers": "Subscribers",
+      "lastSent": "Last sent",
+      "never": "Never",
+      "draft": "Waiting draft",
+      "none": "None"
+    },
+    "errors": {
+      "none": "None in the last 7 days.",
+      "unavailable": "Not available.",
+      "what": "What",
+      "last24h": "24 h",
+      "last7d": "7 days",
+      "lastSeen": "Last seen"
+    },
+    "kind": {
+      "server_error": "Server error",
+      "email_failed": "Email not sent",
+      "ai_failed": "AI failed",
+      "ai_fallback": "AI switched provider"
+    },
+    "speed": {
+      "route": "Request",
+      "typical": "Typical",
+      "slow": "Slow",
+      "requests": "Requests",
+      "none": "No requests since the server started.",
+      "note": "Since the server last started, slowest first."
+    },
+    "settings": {
+      "groq": "Groq (AI)",
+      "gemini": "Gemini (AI)",
+      "email_onboarding": "Verification emails",
+      "email_notifications": "Notification emails",
+      "email_newsletter": "Newsletter emails",
+      "weekly_newsletter": "Weekly newsletter job",
+      "proxy_secret": "Worker secret",
+      "set": "Set",
+      "not_set": "Missing",
+      "accepted": "Accepted",
+      "rejected": "Not accepted",
+      "unknown": "Set, no visitors yet"
+    },
+    "github": {
+      "ci": "CI, main",
+      "security": "Security, main",
+      "ciLatest": "CI, latest",
+      "securityLatest": "Security, latest",
+      "smokeProduction": "Smoke test, production",
+      "smokeDev": "Smoke test, dev",
+      "success": "Passed",
+      "failure": "Failed",
+      "cancelled": "Cancelled",
+      "other": "Unclear",
+      "none": "No run found",
+      "failed": "Couldn't read GitHub. It allows 60 requests an hour, so try again later."
+    }
   }
 }

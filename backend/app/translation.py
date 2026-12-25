@@ -35,6 +35,8 @@ from pathlib import Path
 
 import requests
 
+from .status import recorder
+
 # Hand-maintained corrections, e.g. {"dc": "עמוד כפול"} -- edit this file
 # directly (English term -> exact Hebrew translation) whenever a reviewer
 # flags a term Gemini got wrong or inconsistent; picked up on the very
@@ -258,6 +260,7 @@ def _call_model(prompt: str, *, images: list[bytes] | None = None, schema: dict 
             try:
                 return _call_gemini(prompt, images=images, schema=schema, deadline=own_deadline)
             except TranslationError as exc:
+                _count_failure(provider, exc, handed_over=bool(later))
                 if not later:
                     raise
                 logger.warning("Gemini failed (%s); trying %s", exc, later[0])
@@ -272,9 +275,22 @@ def _call_model(prompt: str, *, images: list[bytes] | None = None, schema: dict 
             continue
         try:
             return _call_groq(prompt, images=images, schema=schema, deadline=deadline, last=not later)
+        except TranslationError as exc:
+            _count_failure(provider, exc, handed_over=False)
+            raise
         except _ProviderFailed as exc:
+            _count_failure(provider, exc, handed_over=True)
             logger.warning("Groq %s failed (%s); trying %s", exc.model, exc.reason, later[0])
     raise TranslationError("No AI provider could take this request.")  # unreachable in practice
+
+
+def _count_failure(provider: str, exc: Exception, *, handed_over: bool) -> None:
+    """Count a provider failure for the admin status page: "ai_fallback"
+    when another provider still gets the request, "ai_failed" when the
+    user saw an error. The provider and status code only."""
+    cause = exc.__cause__ if isinstance(exc.__cause__, requests.RequestException) else None
+    reason = recorder.failure_reason(cause) if cause else "unexpected response"
+    recorder.record("ai_fallback" if handed_over else "ai_failed", provider, reason)
 
 
 class _ProviderFailed(Exception):

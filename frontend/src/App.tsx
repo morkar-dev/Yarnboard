@@ -10,6 +10,7 @@ import HomePage from "./pages/HomePage";
 // Every page but the landing page is its own chunk, so a first visit only
 // downloads what the home page needs (the speed audit's "unused JavaScript").
 const AdminNewsletterPage = lazy(() => import("./pages/AdminNewsletterPage"));
+const AdminStatusPage = lazy(() => import("./pages/AdminStatusPage"));
 const EditPatternPage = lazy(() => import("./pages/EditPatternPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const NotificationSettingsPage = lazy(
@@ -120,6 +121,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <AdminNewsletterPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/status"
+              element={
+                <ProtectedRoute>
+                  <AdminStatusPage />
                 </ProtectedRoute>
               }
             />

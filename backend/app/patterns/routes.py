@@ -31,6 +31,7 @@ Endpoints that matter most for correctness:
 from flask import Blueprint, Response, current_app, request, jsonify
 from sqlalchemy import case, func, or_
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload, undefer
 from sqlalchemy.orm.attributes import flag_modified
 
 import base64
@@ -39,7 +40,7 @@ import uuid
 from .. import photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, User, UserChartProgress, UserPatternProgress
+from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, PatternViewer, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..translation_sync import drop_corrected, retranslate, stale_to_dict, sync_translation
 from ..scraper import (
@@ -53,6 +54,13 @@ from ..scraper import (
 from ..utils import get_current_user_id
 
 patterns_bp = Blueprint("patterns", __name__, url_prefix="/api/patterns")
+
+
+def _with_uploader():
+    """Query option for the list views: each pattern's uploader comes in
+    the same query, but not the uploader's own saved patterns (which load
+    with a User by default)."""
+    return joinedload(Pattern.uploader).lazyload(User.saved_patterns)
 
 
 def _require_login():
@@ -1611,7 +1619,7 @@ def get_pattern_photo(pattern_id):
         description: No such pattern, not visible to this user, or it has no photo
     """
     user_id = get_current_user_id()
-    pattern = Pattern.query.get_or_404(pattern_id)
+    pattern = Pattern.query.options(undefer(Pattern.photo_data)).filter_by(id=pattern_id).first_or_404()
     user = User.query.get(user_id) if user_id else None
     if not _can_view(user, pattern):
         return jsonify({"error": "Pattern not found.", "code": "pattern_not_found"}), 404
@@ -1727,6 +1735,9 @@ def acknowledge_pattern_update(pattern_id):
     if progress and progress.pattern_version < pattern.instructions_version:
         progress.completed_steps = {}
         progress.pattern_version = pattern.instructions_version
+        # Dismissing the banner isn't working on the pattern: write the old
+        # time back so onupdate doesn't move it up the "Last used" list.
+        flag_modified(progress, "updated_at")
         db.session.commit()
 
     return jsonify({"message": "Acknowledged."}), 200
@@ -1748,7 +1759,7 @@ def my_uploaded_patterns():
         return error
 
     patterns = Pattern.query.filter_by(uploader_id=user_id).order_by(Pattern.created_at.desc()).all()
-    return jsonify([p.to_dict(current_user_id=user_id) for p in patterns]), 200
+    return jsonify(Pattern.list_to_dicts(patterns, user_id)), 200
 
 
 @patterns_bp.route("/saved", methods=["GET", "POST"])
@@ -1788,7 +1799,7 @@ def my_saved_patterns():
             db.session.commit()
         return jsonify({"message": f"Pattern '{pattern.title}' saved."}), 200
 
-    return jsonify([p.to_dict(current_user_id=user_id) for p in user.saved_patterns]), 200
+    return jsonify(Pattern.list_to_dicts(user.saved_patterns, user_id)), 200
 
 
 @patterns_bp.route("/saved/<int:pattern_id>", methods=["DELETE"])
@@ -1847,8 +1858,8 @@ def community_patterns():
     user_id = get_current_user_id()
 
     query = _matching(Pattern.query.filter_by(is_public=True), request.args.get("q"))
-    patterns = query.order_by(Pattern.created_at.desc()).all()
-    return jsonify([p.to_dict(current_user_id=user_id) for p in patterns]), 200
+    patterns = query.options(_with_uploader()).order_by(Pattern.created_at.desc()).all()
+    return jsonify(Pattern.list_to_dicts(patterns, user_id)), 200
 
 
 def _matching(query, search: str | None):
@@ -1899,10 +1910,12 @@ def library_patterns():
     Admins get the same list as anyone else: other users' private
     patterns they could open as admins aren't part of their library.
 
-    Each item adds two per-viewer fields to Pattern.to_dict():
+    Each item adds three per-viewer fields to Pattern.to_dict():
       - access: "mine" (you uploaded it), "shared" (someone shared it with
         you) or "public" (in the community, not yours)
       - is_saved: whether it's in your saved list (always false for guests)
+      - last_used_at: when you last ticked a step or marked a chart cell
+        on it (ISO, UTC), or null -- see PatternViewer.last_used_at
 
     `q` (optional) narrows the list like /community's search;
     `difficulty`, `craft` and `category` (optional, one value each) keep
@@ -1970,10 +1983,11 @@ def library_patterns():
             "error": f"sort must be one of: {', '.join(_LIBRARY_SORTS)}",
             "code": "invalid_sort",
         }), 400
-    patterns = query.order_by(*_LIBRARY_SORTS[sort]()).all()
+    patterns = query.options(_with_uploader()).order_by(*_LIBRARY_SORTS[sort]()).all()
 
-    def item(pattern: Pattern) -> dict:
-        data = pattern.to_dict(current_user_id=user_id)
+    viewer = PatternViewer(user_id, patterns)
+
+    def item(pattern: Pattern, data: dict) -> dict:
         if user and pattern.uploader_id == user.id:
             data["access"] = "mine"
         elif pattern.id in shared_ids:
@@ -1981,9 +1995,12 @@ def library_patterns():
         else:
             data["access"] = "public"
         data["is_saved"] = pattern.id in saved_ids
+        last_used_at = viewer.last_used_at(pattern)
+        data["last_used_at"] = last_used_at.isoformat() if last_used_at else None
         return data
 
-    return jsonify([item(p) for p in patterns]), 200
+    dicts = Pattern.list_to_dicts(patterns, user_id, viewer=viewer)
+    return jsonify([item(p, data) for p, data in zip(patterns, dicts)]), 200
 
 
 def _library_scope(user: User | None):
@@ -2052,11 +2069,11 @@ def shared_with_me():
         share.pattern_id for share in PatternShare.query.filter_by(user_id=user_id).all()
     ]
     patterns = (
-        Pattern.query.filter(Pattern.id.in_(pattern_ids))
+        Pattern.query.options(_with_uploader()).filter(Pattern.id.in_(pattern_ids))
         .order_by(Pattern.created_at.desc())
         .all()
     )
-    return jsonify([p.to_dict(current_user_id=user_id) for p in patterns]), 200
+    return jsonify(Pattern.list_to_dicts(patterns, user_id)), 200
 
 
 @patterns_bp.route("/<int:pattern_id>", methods=["GET"])
