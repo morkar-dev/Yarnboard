@@ -119,10 +119,12 @@ export function register(
   });
 }
 
-export function login(email: string, password: string) {
+/** `remember` keeps the login after the browser closes (see
+ * backend/app/utils.py's start_session). */
+export function login(email: string, password: string, remember: boolean) {
   return request<{ message: string; username: string }>("/api/login", {
     method: "POST",
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, remember }),
   });
 }
 

@@ -47,10 +47,13 @@
     "step3": "Stitch & check off"
   },
   "auth": {
+    "unreachable": "Can't reach Yarnboard right now. Trying again...",
     "login": {
       "title": "Log in",
       "emailLabel": "Email",
       "passwordLabel": "Password",
+      "rememberLabel": "Remember me",
+      "rememberHint": "Stay logged in on this device after closing the browser. Leave this off on a shared device.",
       "submit": "Log in",
       "submitting": "Logging in...",
       "failed": "Login failed.",

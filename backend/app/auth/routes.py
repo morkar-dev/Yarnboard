@@ -21,13 +21,13 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import requests
-from flask import Blueprint, current_app, request, jsonify, session
+from flask import Blueprint, current_app, request, jsonify
 
 from ..email import send_verification_email
 from ..extensions import db, bcrypt, limiter
 from ..models import Notification, Pattern, User, UserPatternProgress
 from ..notifications import DEFAULTS, NOTIFICATION_TYPES
-from ..utils import get_current_user_id
+from ..utils import end_session, get_current_user_id, start_session
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 
@@ -196,7 +196,9 @@ def register():
 def login():
     """
     Log in with email + password.
-    Sets a signed session cookie on success.
+    Sets a signed session cookie on success. With remember=true the cookie
+    lasts 30 days, renewed while the account is in use; otherwise it ends
+    with the browser session.
     ---
     tags: [Auth]
     parameters:
@@ -209,6 +211,7 @@ def login():
           properties:
             email: {type: string}
             password: {type: string}
+            remember: {type: boolean}
     responses:
       200:
         description: Login successful, session cookie set
@@ -239,7 +242,7 @@ def login():
             "code": "email_not_verified",
         }), 403
 
-    session["user_id"] = user.id
+    start_session(user, remember=data.get("remember") is True)
     return jsonify({"message": "Login successful", "username": user.username}), 200
 
 
@@ -346,7 +349,7 @@ def logout():
       200:
         description: Logout successful
     """
-    session.pop("user_id", None)
+    end_session()
     return jsonify({"message": "Logout successful"}), 200
 
 
@@ -374,11 +377,6 @@ def profile():
         return jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401
 
     user = User.query.get(user_id)
-    if not user:
-        # Session points at a user that no longer exists; clear it.
-        session.pop("user_id", None)
-        return jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401
-
     return jsonify({
         "id": user.id,
         "username": user.username,
@@ -395,11 +393,7 @@ def _require_login():
     user_id = get_current_user_id()
     if not user_id:
         return None, (jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401)
-    user = User.query.get(user_id)
-    if not user:
-        session.pop("user_id", None)
-        return None, (jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401)
-    return user, None
+    return User.query.get(user_id), None
 
 
 def _full_notification_settings(user: User) -> dict:

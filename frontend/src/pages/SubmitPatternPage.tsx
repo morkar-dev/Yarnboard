@@ -23,7 +23,7 @@
  * login/register prompt instead of the live form, rather than being able
  * to fill it out and only find out it's blocked at the end. */
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Alert, Button, Form } from "react-bootstrap";
+import { Alert, Button, Form, Spinner } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { previewPattern, previewPatternFromUpload } from "../api/client";
@@ -89,7 +89,7 @@ function dataUrlToFile(dataUrl: string, name: string): File {
 }
 
 export default function SubmitPatternPage() {
-  const { user } = useAuth();
+  const { user, restoring } = useAuth();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const getErrorMessage = useApiErrorMessage();
@@ -179,7 +179,9 @@ export default function SubmitPatternPage() {
       <h1 className="mb-3">{t("submit.title")}</h1>
       <p className="text-muted">{t("submit.intro")}</p>
 
-      {!user ? (
+      {restoring ? (
+        <Spinner animation="border" variant="primary" />
+      ) : !user ? (
         <Alert variant="light" style={{ maxWidth: "32rem" }}>
           <Link to="/login">{t("submit.guestPromptLogin")}</Link> {t("common.or")}{" "}
           <Link to="/register">{t("submit.guestPromptSignup")}</Link> {t("submit.guestPromptTail")}

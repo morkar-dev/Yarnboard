@@ -110,7 +110,7 @@ function RowCounter({
 }
 
 export default function PatternChecklist({ patternId, instructions, instructionsHe, instructionsEn }: Props) {
-  const { user } = useAuth();
+  const { user, restoring } = useAuth();
   const { t, i18n } = useTranslation();
   const showHebrew = i18n.language === "he" && !!instructionsHe;
   const showEnglish = i18n.language === "en" && !!instructionsEn;
@@ -204,7 +204,7 @@ export default function PatternChecklist({ patternId, instructions, instructions
 
   return (
     <div className="d-flex flex-column gap-3">
-      {!user && <Alert variant="light">{t("checklist.guestNotice")}</Alert>}
+      {!user && !restoring && <Alert variant="light">{t("checklist.guestNotice")}</Alert>}
 
       <div className="d-flex flex-wrap gap-2">
         <Button

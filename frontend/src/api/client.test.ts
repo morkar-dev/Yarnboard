@@ -28,11 +28,15 @@ describe("api client request wrapper", () => {
       json: () => Promise.resolve({ message: "Login successful", username: "jane" }),
     });
 
-    await login("jane@example.com", "hunter2222");
+    await login("jane@example.com", "hunter2222", true);
 
     const [, options] = fetchMock.mock.calls[0];
     expect(options.headers).toMatchObject({ "Content-Type": "application/json" });
-    expect(JSON.parse(options.body)).toEqual({ email: "jane@example.com", password: "hunter2222" });
+    expect(JSON.parse(options.body)).toEqual({
+      email: "jane@example.com",
+      password: "hunter2222",
+      remember: true,
+    });
   });
 
   it("leaves FormData bodies (file uploads) without a manual Content-Type header", async () => {

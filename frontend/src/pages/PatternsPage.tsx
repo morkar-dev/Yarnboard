@@ -47,7 +47,7 @@ function matchesFilter(pattern: Pattern, filter: Filter): boolean {
 }
 
 export default function PatternsPage() {
-  const { user } = useAuth();
+  const { user, restoring } = useAuth();
   const { t } = useTranslation();
   const [patterns, setPatterns] = useState<Pattern[]>([]);
   const [loading, setLoading] = useState(true);
@@ -155,7 +155,7 @@ export default function PatternsPage() {
             </Nav.Item>
           ))}
         </Nav>
-      ) : (
+      ) : restoring ? null : (
         <Alert variant="light">
           {t("community.guestNotice")}{" "}
           <Link to="/submit">{t("community.guestNoticeUploadLink")}</Link>, {t("common.or")}{" "}

@@ -13,6 +13,7 @@ export default function LoginPage() {
   const getErrorMessage = useApiErrorMessage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // Only login's 403 ("verify your email first") means resending helps --
@@ -27,7 +28,7 @@ export default function LoginPage() {
     setResendStatus(null);
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(email, password, remember);
       navigate("/");
     } catch (err) {
       setError(getErrorMessage(err, t("auth.login.failed")));
@@ -60,6 +61,7 @@ export default function LoginPage() {
                 <Form.Label>{t("auth.login.emailLabel")}</Form.Label>
                 <Form.Control
                   type="email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -69,10 +71,21 @@ export default function LoginPage() {
                 <Form.Label>{t("auth.login.passwordLabel")}</Form.Label>
                 <Form.Control
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
+              </Form.Group>
+              <Form.Group className="mb-3" controlId="login-remember">
+                <Form.Check
+                  type="checkbox"
+                  label={t("auth.login.rememberLabel")}
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  aria-describedby="login-remember-hint"
+                />
+                <Form.Text id="login-remember-hint">{t("auth.login.rememberHint")}</Form.Text>
               </Form.Group>
               {error && (
                 <Alert variant="danger">

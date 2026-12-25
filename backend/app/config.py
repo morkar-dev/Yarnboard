@@ -21,6 +21,7 @@ defaults alone.
 """
 
 import os
+from datetime import timedelta
 
 
 def _parse_cors_origins(raw: str) -> list[str]:
@@ -35,6 +36,13 @@ class BaseConfig:
     """Settings shared by every environment."""
 
     SECRET_KEY = os.environ.get("SECRET_KEY", INSECURE_DEFAULT_SECRET_KEY)
+
+    # How long a "Remember me" login lasts without a visit. Renewed at most
+    # once a day by get_current_user_id() in utils.py rather than by Flask on
+    # every response: a request still in flight during logout would
+    # otherwise hand the browser its cookie back.
+    PERMANENT_SESSION_LIFETIME = timedelta(days=30)
+    SESSION_REFRESH_EACH_REQUEST = False
 
     # Shared with the Cloudflare Worker (`wrangler secret put
     # PROXY_SHARED_SECRET`) so its forwarded client IP can be trusted for
