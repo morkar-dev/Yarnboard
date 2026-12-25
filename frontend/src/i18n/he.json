@@ -47,10 +47,13 @@
     "step3": "סרגו וסמנו"
   },
   "auth": {
+    "unreachable": "לא ניתן להתחבר ל-Yarnboard כרגע. מנסים שוב...",
     "login": {
       "title": "התחברות",
       "emailLabel": "אימייל",
       "passwordLabel": "סיסמה",
+      "rememberLabel": "זכרו אותי",
+      "rememberHint": "להישאר מחוברים במכשיר הזה גם אחרי סגירת הדפדפן. במכשיר משותף, השאירו לא מסומן.",
       "submit": "התחברות",
       "submitting": "מתחבר...",
       "failed": "ההתחברות נכשלה.",

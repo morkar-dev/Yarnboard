@@ -3,22 +3,38 @@
  * restore an existing session by calling GET /api/profile -- if the
  * browser already has a valid session cookie (e.g. the user refreshed the
  * page), this logs them back in without a form.
+ *
+ * Only a 401 means "logged out". Any other failure (no network, the server
+ * waking up) says nothing about the session, so it's retried until the
+ * server gives a real answer.
  */
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import * as api from "../api/client";
 import type { User } from "../types/models";
 import { clearAllGuestProgress, getAllGuestProgress } from "../utils/guestProgress";
+import { hasSignedInHint, setSignedInHint } from "../utils/signedInHint";
+
+/** Waits between session checks; the last one repeats. */
+const RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 
 interface AuthContextValue {
   user: User | null;
+  /** The session check hasn't had an answer yet. */
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Still loading, on a device where somebody was signed in: don't show
+   * the guest view, they most likely still are. */
+  restoring?: boolean;
+  /** Still loading, and the last check failed to reach the server. */
+  unreachable?: boolean;
+  login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -29,17 +45,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    api
-      .fetchProfile()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+  const [unreachable, setUnreachable] = useState(false);
+  const [signedInBefore] = useState(hasSignedInHint);
+  const stopRestoring = useRef(() => {});
+
+  const settle = useCallback((next: User | null) => {
+    // A check still in flight must not overwrite this newer answer.
+    stopRestoring.current();
+    setSignedInHint(next !== null);
+    setUser(next);
+    setUnreachable(false);
+    setLoading(false);
   }, []);
 
-  async function login(email: string, password: string) {
-    await api.login(email, password);
-    setUser(await api.fetchProfile());
+  useEffect(() => {
+    let stopped = false;
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    stopRestoring.current = () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+
+    function check() {
+      api.fetchProfile().then(
+        (profile) => {
+          if (!stopped) settle(profile);
+        },
+        (err) => {
+          if (stopped) return;
+          if (err instanceof api.ApiError && err.status === 401) {
+            settle(null);
+            return;
+          }
+          setUnreachable(true);
+          timer = setTimeout(check, RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)]);
+          attempt += 1;
+        },
+      );
+    }
+
+    check();
+    return () => stopRestoring.current();
+  }, [settle]);
+
+  async function login(email: string, password: string, remember: boolean) {
+    await api.login(email, password, remember);
+    settle(await api.fetchProfile());
   }
 
   async function register(username: string, email: string, password: string) {
@@ -60,11 +112,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     await api.logout();
-    setUser(null);
+    settle(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, loading, restoring: loading && signedInBefore, unreachable, login, register, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
