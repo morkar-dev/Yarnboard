@@ -2,14 +2,17 @@
  * The latest CI, security and smoke runs, read straight from GitHub's API
  * by the browser: the repository is public, so no token is needed and
  * neither site's server is involved. Without a token GitHub allows 60
- * requests an hour per address, so results are kept for a few minutes.
+ * requests an hour per address. A check takes about seven, so results are
+ * kept for a while, shared by all the browser's tabs.
  * (frontend/public/_headers lets the page call api.github.com.)
  */
 const API = "https://api.github.com/repos/morkar-dev/Yarnboard/actions";
 const CACHE_KEY = "yarnboard-github-checks";
-const CACHE_MS = 5 * 60 * 1000;
-// How far back to look for a smoke run of each site: a push only tests one.
-const SMOKE_RUNS = 5;
+const CACHE_MS = 15 * 60 * 1000;
+// How far back to look for a smoke run of each site. The daily run tests
+// both, so the first page nearly always has them.
+const SMOKE_PAGE_SIZE = 50;
+const SMOKE_PAGES = 4;
 
 export interface CheckResult {
   conclusion: string;
@@ -28,6 +31,8 @@ export interface GithubChecks {
 
 interface Run {
   id: number;
+  event: string;
+  head_branch: string;
   conclusion: string;
   html_url: string;
   created_at: string;
@@ -56,23 +61,38 @@ async function latest(workflow: string, branch?: string): Promise<CheckResult | 
   return run ? { conclusion: run.conclusion, url: run.html_url, at: run.created_at } : null;
 }
 
-/** Newest smoke result of each site. One run may have tested only one. */
+/** The jobs a smoke run may have a result for (see smoke.yml): a push tests
+ * only its branch's site. */
+function smokeJobs(run: Run): string[] {
+  if (run.event !== "push") return ["smoke-prod", "smoke-dev"];
+  if (run.conclusion === "cancelled") return [];
+  return [run.head_branch === "main" ? "smoke-prod" : "smoke-dev"];
+}
+
+/** Newest smoke result of each site. Asks for a run's jobs only if it may
+ * have tested a site that's still missing, to save requests. */
 async function smoke() {
   const found: Record<string, CheckResult> = {};
-  for (const run of await runs("smoke.yml", `per_page=${SMOKE_RUNS}`)) {
-    const { jobs } = await get<{ jobs: Job[] }>(`/runs/${run.id}/jobs`);
-    for (const job of jobs) {
-      if (job.conclusion === "skipped" || job.conclusion === "cancelled" || found[job.name]) continue;
-      found[job.name] = { conclusion: job.conclusion, url: job.html_url, at: job.completed_at };
+  const result = () => ({ smokeProduction: found["smoke-prod"] ?? null, smokeDev: found["smoke-dev"] ?? null });
+  for (let page = 1; page <= SMOKE_PAGES; page++) {
+    const pageRuns = await runs("smoke.yml", `per_page=${SMOKE_PAGE_SIZE}&page=${page}`);
+    for (const run of pageRuns) {
+      if (smokeJobs(run).every((name) => found[name])) continue;
+      const { jobs } = await get<{ jobs: Job[] }>(`/runs/${run.id}/jobs`);
+      for (const job of jobs) {
+        if (job.conclusion === "skipped" || job.conclusion === "cancelled" || found[job.name]) continue;
+        found[job.name] = { conclusion: job.conclusion, url: job.html_url, at: job.completed_at };
+      }
+      if (found["smoke-prod"] && found["smoke-dev"]) return result();
     }
-    if (found["smoke-prod"] && found["smoke-dev"]) break;
+    if (pageRuns.length < SMOKE_PAGE_SIZE) break;
   }
-  return { smokeProduction: found["smoke-prod"] ?? null, smokeDev: found["smoke-dev"] ?? null };
+  return result();
 }
 
 export async function fetchGithubChecks(): Promise<GithubChecks> {
   try {
-    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? "null");
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null");
     if (cached && Date.now() - cached.at < CACHE_MS) return cached.checks;
   } catch {
     // No usable storage: just ask GitHub.
@@ -86,7 +106,7 @@ export async function fetchGithubChecks(): Promise<GithubChecks> {
   ]);
   const checks = { ci, ciLatest, security, securityLatest, ...smokes };
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), checks }));
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), checks }));
   } catch {
     // Same: the next visit asks again.
   }

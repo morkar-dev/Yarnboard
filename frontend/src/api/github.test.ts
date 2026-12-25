@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchGithubChecks } from "./github";
 
-const run = (id: number, conclusion = "success") => ({
+const run = (id: number, conclusion = "success", event = "schedule", head_branch = "main") => ({
   id,
+  event,
+  head_branch,
   conclusion,
   html_url: `https://github.com/run/${id}`,
   created_at: "2026-12-25T06:00:00Z",
@@ -28,7 +30,7 @@ function mockGithub(status = 200) {
   return fetchMock;
 }
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("fetchGithubChecks", () => {
@@ -39,6 +41,32 @@ describe("fetchGithubChecks", () => {
     expect(checks.smokeProduction?.conclusion).toBe("failure");
     expect(checks.ci?.url).toBe("https://github.com/run/1");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/runs/22/"))).toBe(false);
+  });
+
+  it("finds an older production result behind a long burst of dev pushes", async () => {
+    const pushes = Array.from({ length: 60 }, (_, i) => run(100 + i, "success", "push", "dev"));
+    const all = [...pushes, run(200, "failure")];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      let body: object = { workflow_runs: [run(1)] };
+      if (url.pathname.includes("smoke.yml")) {
+        const size = Number(url.searchParams.get("per_page"));
+        const start = (Number(url.searchParams.get("page")) - 1) * size;
+        body = { workflow_runs: all.slice(start, start + size) };
+      }
+      if (url.pathname.includes("/runs/100/")) body = { jobs: [job("smoke-dev", "success"), job("smoke-prod", "skipped")] };
+      if (url.pathname.includes("/runs/200/")) body = { jobs: [job("smoke-dev", "failure"), job("smoke-prod", "failure")] };
+      return new Response(JSON.stringify(body));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const checks = await fetchGithubChecks();
+
+    expect(checks.smokeDev?.conclusion).toBe("success");
+    expect(checks.smokeProduction?.conclusion).toBe("failure");
+    // Dev pushes can't have tested production, so only two runs are opened.
+    const opened = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/jobs"));
+    expect(opened).toHaveLength(2);
   });
 
   it("reuses a recent answer instead of using up GitHub's hourly limit", async () => {
