@@ -356,6 +356,10 @@ One-time setup:
    - optionally the variables `SMOKE_PROD_URL` / `SMOKE_DEV_URL`, if a
      site moves from `https://www.yarnboard.net` /
      `https://yarnboard-dev.morkar9696.workers.dev`
+   - optionally the variable `SMOKE_PROD_PAGE_URL`, the prod address the
+     browser test opens (default
+     `https://yarnboard.morkar9696.workers.dev`). It's the same Worker as
+     www, but Cloudflare's Bot Fight Mode blocks GitHub's browser on www
 
 To run it by hand, put `SMOKE_BASE_URL`, `SMOKE_EMAIL` and
 `SMOKE_PASSWORD` in `frontend/e2e-smoke/.env` (git-ignored) and run
