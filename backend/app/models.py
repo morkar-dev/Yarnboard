@@ -163,7 +163,11 @@ class Pattern(db.Model):
     # there before.
     photo_source = db.Column(db.String(20), nullable=True)
     photo_url = db.Column(db.String(1000), nullable=True)
-    photo_data = db.Column(db.LargeBinary, nullable=True)
+    # Deferred: only read from the database when something uses the image
+    # itself, so listing patterns doesn't fetch every photo. has_photo_data
+    # (next line) answers "is there one?" without it.
+    photo_data = db.deferred(db.Column(db.LargeBinary, nullable=True))
+    has_photo_data = db.column_property(photo_data.expression.isnot(None))
     photo_content_type = db.Column(db.String(50), nullable=True)
 
     # A Stitch Fiddle chart's grid, imported via stitch_fiddle/routes.py
@@ -292,17 +296,32 @@ class Pattern(db.Model):
         compared against."""
         return f"{self.chart_grid_columns}x{self.chart_grid_rows}"
 
-    def chart_marks_for(self, user_id) -> list[int]:
-        """`user_id`'s marked chart cells, or [] when there are none, the
-        viewer is anonymous, or they were saved for a different shape."""
-        if user_id is None or not self.chart_grid_data:
-            return []
-        row = UserChartProgress.query.filter_by(user_id=user_id, pattern_id=self.id).first()
-        if row is None or row.grid_shape != self.chart_grid_shape:
-            return []
-        return list(row.marked_cells or [])
+    @property
+    def _has_uploaded_photo(self) -> bool:
+        """Whether photo_data is set, without loading the image itself
+        when it isn't loaded already."""
+        if "photo_data" in db.inspect(self).unloaded:
+            return bool(self.has_photo_data)
+        return bool(self.photo_data)
 
-    def to_dict(self, current_user_id=None):
+    @classmethod
+    def list_to_dicts(cls, patterns, current_user_id=None) -> list[dict]:
+        """to_dict() for a whole list, with what it needs from other tables
+        looked up once for all of them rather than once per pattern --
+        each query is a slow round trip to the hosted database."""
+        patterns = list(patterns)
+        viewer = PatternViewer(current_user_id, patterns)
+        # Keeps the uploaders in the session, so each pattern.uploader
+        # below finds its user there instead of querying for it.
+        missing = {p.uploader_id for p in patterns if "uploader" in db.inspect(p).unloaded}
+        missing.discard(current_user_id)
+        uploaders = (  # noqa: F841 -- held on purpose, see above
+            User.query.options(db.lazyload(User.saved_patterns)).filter(User.id.in_(missing)).all()
+            if missing else []
+        )
+        return [p.to_dict(current_user_id, viewer=viewer) for p in patterns]
+
+    def to_dict(self, current_user_id=None, viewer=None):
         """
         Serialize this pattern for the API.
 
@@ -319,13 +338,15 @@ class Pattern(db.Model):
         all. This method never writes to the DB -- the actual cleanup of a
         stale row happens lazily elsewhere (toggle_progress) or explicitly
         (the /acknowledge-update endpoint), never as a side effect of a read.
+
+        `viewer` is the PatternViewer for `current_user_id`, when there
+        already is one -- see list_to_dicts, which is what to use for more
+        than one pattern.
         """
+        if viewer is None:
+            viewer = PatternViewer(current_user_id, [self])
         instructions_with_progress = {}
-        progress = None
-        if current_user_id is not None:
-            progress = UserPatternProgress.query.filter_by(
-                user_id=current_user_id, pattern_id=self.id
-            ).first()
+        progress = viewer.progress.get(self.id)
 
         stale = progress is not None and progress.pattern_version < self.instructions_version
 
@@ -363,11 +384,11 @@ class Pattern(db.Model):
             # patterns/routes.py); a scraped photo is the external URL
             # directly -- no proxying/downloading needed for that case.
             "photo_url": (
-                f"/api/patterns/{self.id}/photo" if self.photo_data
+                f"/api/patterns/{self.id}/photo" if self._has_uploaded_photo
                 else self.photo_url if self.photo_url
                 else None
             ),
-            "has_photo": bool(self.photo_data or self.photo_url),
+            "has_photo": bool(self._has_uploaded_photo or self.photo_url),
             "chart_grid": {
                 "column_count": self.chart_grid_columns,
                 "row_count": self.chart_grid_rows,
@@ -376,7 +397,7 @@ class Pattern(db.Model):
                 # This user's marked cells (see UserChartProgress); always
                 # empty for an anonymous viewer, whose marks live in their
                 # browser instead.
-                "marked_cells": self.chart_marks_for(current_user_id),
+                "marked_cells": viewer.chart_marks(self),
             } if self.chart_grid_data else None,
             "translations": {
                 "he": {
@@ -411,24 +432,63 @@ class Pattern(db.Model):
             # _can_manage. Kept in sync with those by hand (this file
             # can't import from patterns/routes.py without a circular
             # import) -- if either changes, update both.
-            "can_edit": self._can_edit_for(current_user_id),
-            "can_manage": self._can_manage_for(current_user_id),
+            "can_edit": viewer.can_edit(self),
+            "can_manage": viewer.can_manage(self),
         }
 
-    def _can_manage_for(self, user_id) -> bool:
-        """Mirrors patterns/routes.py's _can_manage: uploader or an admin."""
-        if user_id is None:
-            return False
-        user = User.query.get(user_id)
-        return bool(user and (user.is_admin or self.uploader_id == user.id))
 
-    def _can_edit_for(self, user_id) -> bool:
+class PatternViewer:
+    """What Pattern.to_dict() needs to know about the user looking at
+    `patterns`: their account, checklist progress, chart marks and
+    edit-level shares. Loaded with one query each, however many patterns
+    there are, and none at all for an anonymous viewer."""
+
+    def __init__(self, user_id, patterns):
+        self.user = User.query.get(user_id) if user_id is not None else None
+        self.progress: dict[int, UserPatternProgress] = {}
+        self.chart_progress: dict[int, UserChartProgress] = {}
+        self.editable_ids: set[int] = set()
+        if user_id is None or not patterns:
+            return
+        ids = [p.id for p in patterns]
+        self.progress = {
+            row.pattern_id: row for row in UserPatternProgress.query.filter(
+                UserPatternProgress.user_id == user_id, UserPatternProgress.pattern_id.in_(ids)
+            )
+        }
+        chart_ids = [p.id for p in patterns if p.chart_grid_data]
+        if chart_ids:
+            self.chart_progress = {
+                row.pattern_id: row for row in UserChartProgress.query.filter(
+                    UserChartProgress.user_id == user_id, UserChartProgress.pattern_id.in_(chart_ids)
+                )
+            }
+        # Managing a pattern already includes editing it, so only the
+        # others need their shares checked.
+        others = [p.id for p in patterns if not self.can_manage(p)]
+        if others:
+            self.editable_ids = {
+                share.pattern_id for share in PatternShare.query.filter(
+                    PatternShare.user_id == user_id, PatternShare.pattern_id.in_(others)
+                ) if share.can_edit
+            }
+
+    def can_manage(self, pattern) -> bool:
+        """Mirrors patterns/routes.py's _can_manage: uploader or an admin."""
+        return bool(self.user and (self.user.is_admin or pattern.uploader_id == self.user.id))
+
+    def can_edit(self, pattern) -> bool:
         """Mirrors patterns/routes.py's _can_edit: uploader/admin, or an
         edit-level PatternShare grant."""
-        if self._can_manage_for(user_id):
-            return True
-        share = PatternShare.query.filter_by(pattern_id=self.id, user_id=user_id).first()
-        return bool(share and share.can_edit)
+        return self.can_manage(pattern) or pattern.id in self.editable_ids
+
+    def chart_marks(self, pattern) -> list[int]:
+        """The marked chart cells, or [] when there are none, the viewer is
+        anonymous, or they were saved for a different shape."""
+        row = self.chart_progress.get(pattern.id)
+        if row is None or row.grid_shape != pattern.chart_grid_shape:
+            return []
+        return list(row.marked_cells or [])
 
 
 class UserPatternProgress(db.Model):

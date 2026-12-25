@@ -52,7 +52,12 @@ jobs:
       - run: pip install pip-audit
       # Scans the exact pinned versions in requirements.txt against the
       # PyPA advisory database. Fails the job on any known vulnerability.
-      - run: pip-audit -r requirements.txt
+      #
+      # Ignored: CVE-2026-137940 (medium), a crash in Pillow's ImageMath
+      # integer divide/modulo. Every release up to 13.0.0, the latest, has
+      # it, and this app never uses ImageMath. Remove the flag and bump
+      # Pillow once a fixed release is out.
+      - run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
 
   frontend-dependency-audit:
     runs-on: ubuntu-latest
