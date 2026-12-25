@@ -1,5 +1,4 @@
 import { test as base, type APIRequestContext } from "@playwright/test";
-import { SMOKE_USER_AGENT } from "./fixtures";
 
 /**
  * API calls for the smoke tests, with three fixes over Playwright's own:
@@ -11,8 +10,14 @@ import { SMOKE_USER_AGENT } from "./fixtures";
  * - Errors never carry Playwright's "Call log", which lists the request
  *   headers, session cookie included. The GitHub repo is public, so its
  *   Actions logs and reports are too.
- * - They say what they are (see SMOKE_USER_AGENT), like the browser page.
+ * - They say what they are. Playwright gives a test's API calls the
+ *   project's browser name, so they claimed to be Chrome without being
+ *   it, and Cloudflare answered them on www.yarnboard.net with a 403
+ *   "Just a moment..." bot check. global-setup.ts's calls, which go out
+ *   as Playwright, never got one.
  */
+export const API_USER_AGENT = "Playwright (Yarnboard smoke tests)";
+
 const NETWORK_ERROR = /ECONNRESET|ECONNREFUSED|EPIPE|ETIMEDOUT|socket hang up|other side closed/i;
 const ATTEMPTS = 3;
 const RETRY_DELAY_MS = 5_000;
@@ -58,7 +63,7 @@ export function safeApi(api: APIRequestContext): APIRequestContext {
 /** `test` with an `api` fixture: the logged-in request context, made safe. */
 export const test = base.extend<{ api: APIRequestContext }>({
   api: async ({ playwright, baseURL, storageState }, provide) => {
-    const context = await playwright.request.newContext({ baseURL, storageState, userAgent: SMOKE_USER_AGENT });
+    const context = await playwright.request.newContext({ baseURL, storageState, userAgent: API_USER_AGENT });
     await provide(safeApi(context));
     await context.dispose();
   },

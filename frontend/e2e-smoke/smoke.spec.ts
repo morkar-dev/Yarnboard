@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { test } from "./api";
 import fs from "node:fs";
-import { PHOTO_FILE, REQUIRED_FLAGS, SMOKE_PATTERN_TITLE, STATE_FILE } from "./fixtures";
+import { PHOTO_FILE, REQUIRED_FLAGS, SMOKE_PAGE_URL, SMOKE_PATTERN_TITLE, STATE_FILE } from "./fixtures";
 
 const { patternId } = JSON.parse(fs.readFileSync(STATE_FILE, "utf-8")) as { patternId: number };
 
@@ -31,6 +31,12 @@ test("health: required settings are present on this deployment", async ({ api })
   ).toEqual([]);
 });
 
+test("site: the main address serves the app", async ({ api }) => {
+  const response = await api.get("/");
+  expect(response.status()).toBe(200);
+  expect(await response.text()).toContain('id="root"');
+});
+
 test("site: logged-in user can open their pattern", async ({ page }) => {
   // Say why when a request behind the page fails: the page itself only
   // shows that it couldn't load. Method, path and status only -- the logs
@@ -50,7 +56,7 @@ test("site: logged-in user can open their pattern", async ({ page }) => {
       console.log(`[smoke] ${request.method()} ${pathname} failed: ${request.failure()?.errorText}`);
     }
   });
-  await page.goto(`/pattern/${patternId}`);
+  await page.goto(`${SMOKE_PAGE_URL()}/pattern/${patternId}`);
   await expect(page.getByText(SMOKE_PATTERN_TITLE).first()).toBeVisible({ timeout: 30_000 });
 });
 

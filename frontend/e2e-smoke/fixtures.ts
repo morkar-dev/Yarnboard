@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
  * account whose login comes from CI variables, and only ever creates a
  * single reusable private pattern in it.
  *
- * Everything goes through the site's own URL, so /api requests pass
- * through the Cloudflare Worker exactly as a real visitor's do.
+ * Everything goes through the Cloudflare Worker, /api requests included,
+ * exactly as a real visitor's do.
  */
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -33,6 +33,14 @@ function required(name: string): string {
 }
 
 export const SMOKE_BASE_URL = () => required("SMOKE_BASE_URL").replace(/\/+$/, "");
+/**
+ * The address the browser test opens; SMOKE_BASE_URL unless set. For prod
+ * it's the same Worker's workers.dev address: Cloudflare's Bot Fight Mode,
+ * which covers all of yarnboard.net and has no exceptions by path or
+ * browser name, blocks most API calls a browser on a GitHub runner makes
+ * on www.
+ */
+export const SMOKE_PAGE_URL = () => (process.env.SMOKE_PAGE_URL || SMOKE_BASE_URL()).replace(/\/+$/, "");
 export const SMOKE_EMAIL = () => required("SMOKE_EMAIL");
 export const SMOKE_PASSWORD = () => required("SMOKE_PASSWORD");
 
@@ -48,12 +56,3 @@ export const STATE_FILE = path.join(__dirname, ".state.json");
 export const PHOTO_FILE = path.join(__dirname, "pattern-photo.jpg");
 
 export const SMOKE_PATTERN_TITLE = "Smoke test pattern (automated, safe to ignore)";
-
-/**
- * What the smoke tests call themselves, in the browser page and in direct
- * API calls. Playwright's "Desktop Chrome" device claims to be an ordinary
- * Chrome on Windows; coming from GitHub's runners, Cloudflare's Bot Fight
- * Mode answered that on www.yarnboard.net with a 403 "Just a moment..."
- * bot check.
- */
-export const SMOKE_USER_AGENT = "Playwright (Yarnboard smoke tests)";
