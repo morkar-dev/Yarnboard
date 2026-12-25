@@ -253,7 +253,7 @@ export function unsavePattern(patternId: number) {
 
 /** Every pattern this viewer can open -- public ones plus, when logged
  * in, their own uploads and patterns shared with them -- each with
- * `access` and `is_saved`, searched, filtered by tag and sorted as
+ * `access`, `is_saved` and `last_used_at`, searched, filtered by tag and sorted as
  * `options` says. See GET /api/patterns/library. */
 export function fetchLibrary(options: LibraryOptions = {}) {
   const params = new URLSearchParams();
