@@ -78,6 +78,15 @@ def test_remembered_cookie_is_renewed_at_most_once_a_day(client, user, later):
     assert session_cookie(client.get("/api/profile")) is None
 
 
+def test_only_the_profile_check_renews(client, user, later):
+    """Anything else could still be in flight when the user logs out."""
+    log_in(client, remember=True)
+    later(2)
+    response = client.get("/api/patterns/mine")
+    assert response.status_code == 200
+    assert session_cookie(response) is None
+
+
 def test_regular_use_keeps_a_remembered_login_past_30_days(client, user, later):
     log_in(client, remember=True)
     for day in (20, 40, 60):

@@ -48,8 +48,7 @@ def get_current_user_id():
     Return the logged-in user's id from the session cookie, or None.
 
     Ends the session if the account is gone, its password changed since
-    login, or the login is past SESSION_MAX_AGE_SECONDS. Renews a
-    remembered session that hasn't been renewed for a day.
+    login, or the login is past SESSION_MAX_AGE_SECONDS.
     """
     user_id = session.get("user_id")
     if user_id is None:
@@ -73,7 +72,18 @@ def get_current_user_id():
     ):
         end_session()
         return None
-
-    if session.permanent and now - session["renewed_at"] >= SESSION_RENEW_AFTER_SECONDS:
-        session["renewed_at"] = now
     return user_id
+
+
+def renew_session() -> None:
+    """
+    Extend a remembered session that hasn't been renewed for a day. Call
+    only after get_current_user_id() accepted it.
+
+    Only GET /api/profile (every page load) does this: the frontend never
+    runs that call alongside a logout (withSessionLock in api/client.ts), so
+    a renewed cookie can't arrive after the logout that should have ended it.
+    """
+    now = int(time.time())
+    if session.permanent and now - session.get("renewed_at", now) >= SESSION_RENEW_AFTER_SECONDS:
+        session["renewed_at"] = now

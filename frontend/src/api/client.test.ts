@@ -5,6 +5,7 @@ import {
   fetchProfile,
   importStitchFiddleLink,
   login,
+  logout,
   previewPatternFromUpload,
   saveStitchFiddleLink,
   uploadPatternPhoto,
@@ -18,6 +19,32 @@ function stubFetchResolvingTo(response: Partial<Response> & { json: () => Promis
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("session calls", () => {
+  it("holds a logout back until a profile check in flight has answered", async () => {
+    // jsdom has no Web Locks; this is the one behavior relied on.
+    let last: Promise<unknown> = Promise.resolve();
+    vi.stubGlobal("navigator", {
+      locks: { request: (_name: string, call: () => Promise<unknown>) => (last = last.then(call, call)) },
+    });
+    let answerProfile!: (response: unknown) => void;
+    const ok = { ok: true, status: 200, json: () => Promise.resolve({}) };
+    const fetchMock = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((resolve) => (answerProfile = resolve)))
+      .mockResolvedValue(ok);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const profile = fetchProfile();
+    const loggedOut = logout();
+    await Promise.resolve();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    answerProfile(ok);
+    await Promise.all([profile, loggedOut]);
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/api\/logout$/);
+  });
 });
 
 describe("api client request wrapper", () => {

@@ -27,7 +27,7 @@ from ..email import send_verification_email
 from ..extensions import db, bcrypt, limiter
 from ..models import Notification, Pattern, User, UserPatternProgress
 from ..notifications import DEFAULTS, NOTIFICATION_TYPES
-from ..utils import end_session, get_current_user_id, start_session
+from ..utils import end_session, get_current_user_id, renew_session, start_session
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
 
@@ -376,6 +376,7 @@ def profile():
     if not user_id:
         return jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401
 
+    renew_session()
     user = User.query.get(user_id)
     return jsonify({
         "id": user.id,

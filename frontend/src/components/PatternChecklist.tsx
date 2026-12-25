@@ -110,13 +110,22 @@ function RowCounter({
 }
 
 export default function PatternChecklist({ patternId, instructions, instructionsHe, instructionsEn }: Props) {
-  const { user, restoring } = useAuth();
+  // While restoring, checks are read-only: saved now, they'd go to the guest
+  // progress instead of the account.
+  const { user, restoring, unreachable } = useAuth();
   const { t, i18n } = useTranslation();
   const showHebrew = i18n.language === "he" && !!instructionsHe;
   const showEnglish = i18n.language === "en" && !!instructionsEn;
-  const [localInstructions, setLocalInstructions] = useState(() =>
-    withGuestProgress(patternId, instructions, !user),
-  );
+  const initialInstructions = () => withGuestProgress(patternId, instructions, !user && !restoring);
+  const [localInstructions, setLocalInstructions] = useState(initialInstructions);
+  // Whose checks are shown. Once the login is known (or changes), start over
+  // from the right ones: the account's, or this browser's guest ones.
+  const viewer = user?.id ?? (restoring ? "restoring" : "guest");
+  const [shownViewer, setShownViewer] = useState(viewer);
+  if (viewer !== shownViewer) {
+    setShownViewer(viewer);
+    setLocalInstructions(initialInstructions());
+  }
   const [collapsedParts, setCollapsedParts] = useState<Set<string>>(new Set());
   const [rowCounts, setRowCountsState] = useState<RowCounts>(() => getRowCounts(patternId));
   const [clearing, setClearing] = useState(false);
@@ -205,6 +214,7 @@ export default function PatternChecklist({ patternId, instructions, instructions
   return (
     <div className="d-flex flex-column gap-3">
       {!user && !restoring && <Alert variant="light">{t("checklist.guestNotice")}</Alert>}
+      {restoring && unreachable && <Alert variant="light">{t("auth.unreachable")}</Alert>}
 
       <div className="d-flex flex-wrap gap-2">
         <Button
@@ -220,7 +230,7 @@ export default function PatternChecklist({ patternId, instructions, instructions
           variant="outline-danger"
           size="sm"
           className="d-inline-flex align-items-center gap-1"
-          disabled={clearing || (!anyChecked && !anyCounted)}
+          disabled={restoring || clearing || (!anyChecked && !anyCounted)}
           onClick={handleClearAll}
         >
           <ResetIcon size={16} />
@@ -289,6 +299,7 @@ export default function PatternChecklist({ patternId, instructions, instructions
                           label={renderInlineLinks(text)}
                           dir="auto"
                           checked={step.completed}
+                          disabled={restoring}
                           onChange={(e) => handleToggle(part, index, e.target.checked)}
                         />
                         {parsed.repeat && (

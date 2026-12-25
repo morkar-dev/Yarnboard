@@ -99,6 +99,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 // --- Auth -------------------------------------------------------------
 
+/**
+ * Runs the calls whose response can set or clear the session cookie one at
+ * a time, across all of this site's open tabs. Otherwise a profile check
+ * answered just after a logout could put a renewed cookie back.
+ */
+function withSessionLock<T>(call: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) return call();
+  return navigator.locks.request("yarnboard-session", call) as Promise<T>;
+}
+
 /** `guestProgress`, if given, is this browser's pre-login checklist
  * progress (see utils/guestProgress.ts's getAllGuestProgress) -- merged
  * into real UserPatternProgress rows for the new account server-side
@@ -122,14 +132,16 @@ export function register(
 /** `remember` keeps the login after the browser closes (see
  * backend/app/utils.py's start_session). */
 export function login(email: string, password: string, remember: boolean) {
-  return request<{ message: string; username: string }>("/api/login", {
-    method: "POST",
-    body: JSON.stringify({ email, password, remember }),
-  });
+  return withSessionLock(() =>
+    request<{ message: string; username: string }>("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password, remember }),
+    }),
+  );
 }
 
 export function logout() {
-  return request<{ message: string }>("/api/logout", { method: "POST" });
+  return withSessionLock(() => request<{ message: string }>("/api/logout", { method: "POST" }));
 }
 
 export function verifyEmail(token: string) {
@@ -147,7 +159,7 @@ export function resendVerification(email: string) {
 }
 
 export function fetchProfile() {
-  return request<User>("/api/profile");
+  return withSessionLock(() => request<User>("/api/profile"));
 }
 
 // --- Patterns -----------------------------------------------------------

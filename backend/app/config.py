@@ -38,9 +38,9 @@ class BaseConfig:
     SECRET_KEY = os.environ.get("SECRET_KEY", INSECURE_DEFAULT_SECRET_KEY)
 
     # How long a "Remember me" login lasts without a visit. Renewed at most
-    # once a day by get_current_user_id() in utils.py rather than by Flask on
-    # every response: a request still in flight during logout would
-    # otherwise hand the browser its cookie back.
+    # once a day by renew_session() in utils.py rather than by Flask on every
+    # response: a request still in flight during logout would otherwise hand
+    # the browser its cookie back.
     PERMANENT_SESSION_LIFETIME = timedelta(days=30)
     SESSION_REFRESH_EACH_REQUEST = False
 
