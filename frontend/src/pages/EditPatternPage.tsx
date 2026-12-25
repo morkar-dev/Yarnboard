@@ -18,17 +18,17 @@
  * structure exactly (same part-name keys, same per-part step counts), so
  * each translation editor only ever edits *text* against a structure
  * fixed by the primary-content side, never the structure itself. */
-import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Card, Form, Spinner } from "react-bootstrap";
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Card, Form } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   deletePatternPhoto,
-  fetchPattern,
   resolvePhotoUrl,
   updatePattern,
   uploadPatternPhoto,
 } from "../api/client";
+import PatternLoadStatus from "../components/PatternLoadStatus";
 import PatternReviewForm from "../components/PatternReviewForm";
 import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 import type {
@@ -38,6 +38,7 @@ import type {
   PatternDraft,
   PatternEditPayload,
 } from "../types/models";
+import { useLoadPattern } from "../utils/useLoadPattern";
 import { useUnsavedChangesWarning } from "../utils/useUnsavedChangesWarning";
 
 /** Pattern.instructions is {part: [{step, completed}]} (viewer-specific
@@ -110,8 +111,6 @@ export default function EditPatternPage() {
   const [draft, setDraft] = useState<PatternDraft | null>(null);
   const [heDraft, setHeDraft] = useState<HeDraft | null>(null);
   const [enDraft, setEnDraft] = useState<EnDraft | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -123,29 +122,22 @@ export default function EditPatternPage() {
   // through handleSave, so they're never "unsaved" in that sense.
   const [initialSnapshot, setInitialSnapshot] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!id) return;
-    fetchPattern(Number(id))
-      .then((p) => {
-        setPattern(p);
-        const draft = patternToDraft(p);
-        const heDraft = patternToHeDraft(p);
-        const enDraft = patternToEnDraft(p);
-        setDraft(draft);
-        setHeDraft(heDraft);
-        setEnDraft(enDraft);
-        setInitialSnapshot(JSON.stringify({ draft, heDraft, enDraft }));
-      })
-      .catch(() => setNotFound(true))
-      .finally(() => setLoading(false));
-  }, [id]);
+  const { state, retry } = useLoadPattern(id, (p) => {
+    setPattern(p);
+    const draft = patternToDraft(p);
+    const heDraft = patternToHeDraft(p);
+    const enDraft = patternToEnDraft(p);
+    setDraft(draft);
+    setHeDraft(heDraft);
+    setEnDraft(enDraft);
+    setInitialSnapshot(JSON.stringify({ draft, heDraft, enDraft }));
+  });
 
   useUnsavedChangesWarning(
     initialSnapshot !== null && JSON.stringify({ draft, heDraft, enDraft }) !== initialSnapshot,
   );
 
-  if (loading) return <Spinner animation="border" variant="primary" />;
-  if (notFound || !pattern || !draft) return <p className="text-muted">{t("editPattern.notFound")}</p>;
+  if (state !== "loaded" || !pattern || !draft) return <PatternLoadStatus state={state} onRetry={retry} />;
 
   // The original's text as loaded vs now -- when it differs, the
   // translations below get reshaped to match on save (see handleSave).

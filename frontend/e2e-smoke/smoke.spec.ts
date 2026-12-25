@@ -32,6 +32,24 @@ test("health: required settings are present on this deployment", async ({ api })
 });
 
 test("site: logged-in user can open their pattern", async ({ page }) => {
+  // Say why when a request behind the page fails: the page itself only
+  // shows that it couldn't load. Method, path and status only -- the logs
+  // are public.
+  page.on("response", (response) => {
+    const { pathname } = new URL(response.url());
+    if (response.ok() || !pathname.startsWith("/api/")) return;
+    const challenge = response.headers()["cf-mitigated"];
+    console.log(
+      `[smoke] ${response.request().method()} ${pathname} -> HTTP ${response.status()}` +
+        (challenge ? `, cf-mitigated: ${challenge} (Cloudflare challenge)` : ""),
+    );
+  });
+  page.on("requestfailed", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/")) {
+      console.log(`[smoke] ${request.method()} ${pathname} failed: ${request.failure()?.errorText}`);
+    }
+  });
   await page.goto(`/pattern/${patternId}`);
   await expect(page.getByText(SMOKE_PATTERN_TITLE).first()).toBeVisible({ timeout: 30_000 });
 });

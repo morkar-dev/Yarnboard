@@ -18,11 +18,11 @@
  * just shows that primary content untranslated (its own-language
  * translation column is never populated, so the fallback is what
  * always renders). */
-import { useEffect, useState } from "react";
-import { Alert, Button, Spinner } from "react-bootstrap";
+import { useState } from "react";
+import { Alert, Button } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { fetchPattern, resolvePhotoUrl, translatePattern, translatePatternToEnglish } from "../api/client";
+import { resolvePhotoUrl, translatePattern, translatePatternToEnglish } from "../api/client";
 import AttributionTag from "../components/AttributionTag";
 import PatternTagBadges from "../components/PatternTagBadges";
 import CollapsibleCard from "../components/CollapsibleCard";
@@ -32,6 +32,7 @@ import ChartTracker from "../components/ChartTracker";
 import PatternChartGrid from "../components/PatternChartGrid";
 import MaterialsChecklist from "../components/MaterialsChecklist";
 import PatternChecklist from "../components/PatternChecklist";
+import PatternLoadStatus from "../components/PatternLoadStatus";
 import PatternVisibilityPanel from "../components/PatternVisibilityPanel";
 import RetranslateMenu from "../components/RetranslateMenu";
 import { useAuth } from "../context/AuthContext";
@@ -39,6 +40,7 @@ import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 import type { Pattern } from "../types/models";
 import { parseLines, renderInlineLinks } from "../utils/patternText";
 import { translationForUiLanguage } from "../utils/patternTranslation";
+import { useLoadPattern } from "../utils/useLoadPattern";
 
 /** Hebrew Unicode block -- used as a lightweight, purely-client-side
  * heuristic to guess whether a pattern's own primary content is Hebrew
@@ -58,23 +60,13 @@ export default function PatternDetailPage() {
   const { t, i18n } = useTranslation();
   const getErrorMessage = useApiErrorMessage();
   const [pattern, setPattern] = useState<Pattern | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const { state, retry } = useLoadPattern(id, setPattern);
   const [translating, setTranslating] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
   const [translatingToEnglish, setTranslatingToEnglish] = useState(false);
   const [translateToEnglishError, setTranslateToEnglishError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!id) return;
-    fetchPattern(Number(id))
-      .then(setPattern)
-      .catch(() => setNotFound(true))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  if (loading) return <Spinner animation="border" variant="primary" />;
-  if (notFound || !pattern) return <p className="text-muted">{t("patternDetail.notFound")}</p>;
+  if (state !== "loaded" || !pattern) return <PatternLoadStatus state={state} onRetry={retry} />;
 
   // Whichever translation matches the current UI language, falling back
   // to the pattern's own primary content -- see the module docstring above.
