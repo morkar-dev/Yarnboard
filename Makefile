@@ -109,7 +109,7 @@ e2e:
 # AUDIT_ENV picks the deployment, matching the two Cloudflare Workers in
 # wrangler.jsonc: main -> the prod custom domain, dev -> the dev Worker's
 # workers.dev URL (same default as e2e-dev/fixtures.ts). On dev the
-# HTTPS-redirect and SPF/DMARC checks are skipped -- workers.dev is
+# HTTPS-redirect, www-redirect and SPF/DMARC checks are skipped -- workers.dev is
 # Cloudflare's domain, not ours to configure. (Not plain ENV: shells use
 # that name for their own startup file.)
 #

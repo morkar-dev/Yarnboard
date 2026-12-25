@@ -482,7 +482,12 @@ above, a `dev` push would silently overwrite the live prod Worker.
      proxy and brings back the Safari/iOS 401s.
 4. Add your custom domain to the **prod** project only (Cloudflare
    dashboard -> Workers project -> Custom Domains). Leave the dev project
-   on its `*.workers.dev` URL.
+   on its `*.workers.dev` URL. Add both the bare domain and `www`: the site
+   lives on `www.yarnboard.net`, and `worker/index.js` permanently redirects
+   pages on `yarnboard.net` there (`BARE_HOST` / `WWW_HOST` -- change them
+   for another domain), so there's one login cookie and one localStorage.
+   `/api/*` is deliberately not redirected, so pages still open on the bare
+   domain keep working. `make audit` checks both.
 
 ## Known limitations
 

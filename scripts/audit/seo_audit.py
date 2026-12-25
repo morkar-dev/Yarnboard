@@ -15,9 +15,10 @@ Standard library only -- runs with any python3, no venv needed.
 Usage:
     python3 scripts/audit/seo_audit.py [URL] [--env=main|dev] [--local]
 
---env=dev (the dev Worker on workers.dev) skips the HTTPS-redirect and
-SPF/DMARC checks, since workers.dev is Cloudflare's domain, not ours. --local skips everything that only
-makes sense on a real deployment (HTTP->HTTPS redirect, HSTS, SPF/DMARC).
+--env=dev (the dev Worker on workers.dev) skips the HTTPS-redirect,
+www-redirect and SPF/DMARC checks, since workers.dev is Cloudflare's domain,
+not ours. --local skips everything that only makes sense on a real deployment
+(HTTP->HTTPS redirect, bare domain->www redirect, HSTS, SPF/DMARC).
 """
 
 from __future__ import annotations
@@ -262,6 +263,40 @@ def check_https_redirect(base: str) -> None:
         record("FAIL", "SEO", "HTTP -> HTTPS redirect", f"http://{host}/ answered {resp.status} without redirecting to https (Cloudflare: Always Use HTTPS)")
 
 
+def check_www_redirect(base: str) -> None:
+    """The bare domain must redirect pages to www (one session cookie and
+    localStorage for everyone), but not /api/*: a page still open on the
+    bare domain can't follow a cross-origin redirect."""
+    www = urlparse(base).hostname or ""
+    if not www.startswith("www."):
+        record("SKIP", "SEO", "Bare domain -> www redirect", f"{www} isn't a www address")
+        return
+    bare = www[4:]
+
+    def get(path: str) -> tuple[int, str]:
+        conn = http.client.HTTPSConnection(bare, timeout=20, context=SSL_CONTEXT)
+        try:
+            conn.request("GET", path, headers={"User-Agent": USER_AGENT})
+            resp = conn.getresponse()
+            return resp.status, resp.getheader("Location", "")
+        finally:
+            conn.close()
+
+    path = "/patterns?audit=1"
+    try:
+        status, location = get(path)
+        api_status, _ = get("/api/health")
+    except OSError as exc:
+        record("FAIL", "SEO", "Bare domain -> www redirect", f"request to https://{bare} failed: {exc}")
+        return
+    if status not in (301, 308) or location != f"https://{www}{path}":
+        record("FAIL", "SEO", "Bare domain -> www redirect", f"https://{bare}{path} answered {status} {location or '(no Location)'}")
+    elif 300 <= api_status < 400:
+        record("FAIL", "SEO", "Bare domain -> www redirect", f"https://{bare}/api/health redirects too ({api_status}), which breaks pages already open there")
+    else:
+        record("PASS", "SEO", "Bare domain -> www redirect", f"{status} -> {location}")
+
+
 def dig_txt(name: str) -> list[str]:
     try:
         out = subprocess.run(["dig", "+short", "TXT", name], capture_output=True, text=True, timeout=15).stdout
@@ -390,12 +425,15 @@ def main() -> int:
     check_sitemap(base)
     if local:
         record("SKIP", "SEO", "HTTP -> HTTPS redirect", "local run")
+        record("SKIP", "SEO", "Bare domain -> www redirect", "local run")
         record("SKIP", "SEO", "SPF / DMARC records", "local run")
     elif env == "dev":
         record("SKIP", "SEO", "HTTP -> HTTPS redirect", "dev Worker -- workers.dev's redirects are Cloudflare's, not ours")
+        record("SKIP", "SEO", "Bare domain -> www redirect", "dev Worker -- not on yarnboard.net")
         record("SKIP", "SEO", "SPF / DMARC records", "dev Worker -- workers.dev isn't our mail domain")
     else:
         check_https_redirect(base)
+        check_www_redirect(base)
         check_mail_dns(base)
     check_performance(base, head)
     check_security_headers(headers, local)
