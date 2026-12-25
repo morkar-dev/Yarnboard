@@ -26,11 +26,24 @@ import re
 import requests
 from flask import current_app
 
+from .status import recorder
+
 RESEND_API_URL = "https://api.resend.com/emails"
 RESEND_BATCH_URL = "https://api.resend.com/emails/batch"
 # Resend's batch endpoint takes at most 100 emails per call.
 RESEND_BATCH_SIZE = 100
 REQUEST_TIMEOUT_SECONDS = 10
+
+
+def _post(api_key_env_var: str, url: str, **kwargs) -> None:
+    """POST to Resend, counting a failure for the admin status page (the
+    email category and status code only) before letting it propagate."""
+    try:
+        response = requests.post(url, timeout=REQUEST_TIMEOUT_SECONDS, **kwargs)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        recorder.record("email_failed", api_key_env_var.removeprefix("RESEND_").lower(), recorder.failure_reason(exc))
+        raise
 
 
 def _deliver(api_key_env_var: str, to_email: str, subject: str, html_body: str) -> None:
@@ -57,13 +70,12 @@ def _deliver(api_key_env_var: str, to_email: str, subject: str, html_body: str) 
         )
         return
 
-    response = requests.post(
+    _post(
+        api_key_env_var,
         RESEND_API_URL,
         headers={"Authorization": f"Bearer {api_key}"},
         json={"from": from_email, "to": [to_email], "subject": subject, "html": html_body},
-        timeout=REQUEST_TIMEOUT_SECONDS,
     )
-    response.raise_for_status()
 
 
 def send_verification_email(to_email: str, username: str, token: str) -> None:
@@ -261,7 +273,8 @@ def send_newsletter_batch(subject: str, body: str, recipients: list[tuple[str, s
     sent = 0
     for start in range(0, len(recipients), RESEND_BATCH_SIZE):
         chunk = recipients[start:start + RESEND_BATCH_SIZE]
-        response = requests.post(
+        _post(
+            "RESEND_NEWSLETTER",
             RESEND_BATCH_URL,
             headers={"Authorization": f"Bearer {api_key}"},
             json=[
@@ -279,8 +292,6 @@ def send_newsletter_batch(subject: str, body: str, recipients: list[tuple[str, s
                     (email, newsletter_unsubscribe_urls(token)) for email, token in chunk
                 )
             ],
-            timeout=REQUEST_TIMEOUT_SECONDS,
         )
-        response.raise_for_status()
         sent += len(chunk)
     return sent

@@ -24,7 +24,8 @@
     "searchSubmit": "חיפוש",
     "searchOpen": "פתיחת החיפוש",
     "newsletter": "שליחת ניוזלטר",
-    "updates": "עדכונים"
+    "updates": "עדכונים",
+    "status": "מצב האתר"
   },
   "home": {
     "welcome": "ברוכים הבאים",
@@ -454,7 +455,8 @@
     "newsletter_send_failed": "השליחה נכשלה. בדקו את לוג השרת לפני שמנסים שוב, כדי שאף אחד לא יקבל פעמיים.",
     "invalid_unsubscribe_token": "קישור ההסרה לא תקין. התחברו וכבו את עדכוני המוצר בהגדרות ההתראות.",
     "forbidden": "אין לכם הרשאה לעשות את זה.",
-    "no_translation": "לדוגמית הזו אין תרגום בשפה הזו."
+    "no_translation": "לדוגמית הזו אין תרגום בשפה הזו.",
+    "database_down": "מסד הנתונים לא מגיב, ולכן אי אפשר לבדוק את ההתחברות. אפשר לפתוח את הדף הזה באתר השני."
   },
   "unsubscribe": {
     "title": "הסרה מרשימת התפוצה",
@@ -525,5 +527,133 @@
     "failed": "לא הצלחנו לתרגם את השורות.",
     "staleNotice_two": "שתי שורות לא תורגמו בעריכה האחרונה של הדוגמית.",
     "done_two": "שתי שורות תורגמו."
+  },
+  "status": {
+    "title": "מצב האתר",
+    "intro": "האתר הראשי ואתר הפיתוח במבט אחד. הבעיות מופיעות ראשונות.",
+    "adminOnly": "רק מנהלים יכולים לראות את מצב האתר.",
+    "refresh": "בדיקה חוזרת",
+    "checkedAt": "נבדק ב-{{time}}",
+    "failed": "לא הצלחנו לקרוא את המצב.",
+    "site": {
+      "production": "האתר הראשי",
+      "dev": "אתר הפיתוח",
+      "local": "המחשב הזה",
+      "other": "האתר השני"
+    },
+    "level": {
+      "ok": "הכול תקין",
+      "warn": "כדאי לבדוק",
+      "bad": "משהו לא תקין",
+      "unknown": "לא מחובר"
+    },
+    "other": {
+      "not_configured": "עדיין לא מחובר. צריך להגדיר STATUS_PEER_URL ו-STATUS_PEER_TOKEN בשרת של האתר הזה.",
+      "refused": "האתר השני סירב לבקשה. צריך לבדוק שה-STATUS_TOKEN שלו זהה ל-STATUS_PEER_TOKEN כאן.",
+      "unreachable": "אין תגובה ({{reason}}). אם לא השתמשו בו לאחרונה, ייתכן שהוא רדום: אפשר לבדוק שוב בעוד דקה."
+    },
+    "problem": {
+      "database_down": "מסד הנתונים לא מגיב.",
+      "database_slow": "מסד הנתונים איטי ({{ms}} מ״ש).",
+      "events_unavailable": "שגיאות לא נרשמות. צריך להריץ init-db כדי להוסיף את הטבלה stat_event.",
+      "server_error": "שגיאות שרת ב-24 השעות האחרונות: {{count}}.",
+      "email_failed": "מיילים שלא נשלחו ב-24 השעות האחרונות: {{count}}.",
+      "ai_failed": "בקשות AI שנכשלו ב-24 השעות האחרונות: {{count}}.",
+      "ai_not_set": "לא מוגדר אף מפתח AI.",
+      "email_onboarding_not_set": "מיילים לאימות לא מוגדרים, ולכן משתמשים חדשים לא יכולים לאמת את החשבון.",
+      "email_notifications_not_set": "מיילים של התראות לא מוגדרים.",
+      "worker_secret_rejected": "הסוד של Cloudflare Worker לא מתקבל, ולכן כל המבקרים חולקים מגבלת התחברות אחת. צריך להגדיר אותו PROXY_SHARED_SECRET בשני הצדדים.",
+      "worker_secret_not_set": "PROXY_SHARED_SECRET לא מוגדר, ולכן כל המבקרים חולקים מגבלת התחברות אחת.",
+      "library_slow": "ספריית הדוגמיות איטית ({{ms}} מ״ש).",
+      "newsletter_unfinished": "השליחה של הניוזלטר האחרון לא הסתיימה.",
+      "draft_stale": "טיוטת ניוזלטר ישנה לא נשלחה.",
+      "smoke_failed": "בדיקת העשן האחרונה של האתר הזה נכשלה."
+    },
+    "section": {
+      "health": "תקינות",
+      "growth": "משתמשים ודוגמיות",
+      "newsletter": "ניוזלטר",
+      "errors": "שגיאות ותקלות",
+      "speed": "זמני תגובה",
+      "settings": "הגדרות",
+      "github": "בדיקות GitHub"
+    },
+    "health": {
+      "server": "שרת",
+      "up": "פועל",
+      "down": "לא פועל",
+      "runningSince": "פועל מאז",
+      "database": "מסד נתונים",
+      "ms": "{{ms}} מ״ש",
+      "library": "ספריית הדוגמיות",
+      "libraryValue": "{{typical}} מ״ש בדרך כלל, {{slow}} מ״ש כשאיטי",
+      "noSamples": "אין ביקורים מאז שהשרת עלה"
+    },
+    "growth": {
+      "users": "משתמשים",
+      "verified": "מאומתים",
+      "patterns": "דוגמיות",
+      "public": "ציבוריות",
+      "newUsers": "משתמשים חדשים, 7 / 30 ימים",
+      "newPatterns": "דוגמיות חדשות, 7 / 30 ימים",
+      "signupNote": "משתמשים חדשים נספרים מאז שהדף הזה נוסף."
+    },
+    "newsletter": {
+      "subscribers": "מנויים",
+      "lastSent": "נשלח לאחרונה",
+      "never": "אף פעם",
+      "draft": "טיוטה ממתינה",
+      "none": "אין"
+    },
+    "errors": {
+      "none": "אין שגיאות ב-7 הימים האחרונים.",
+      "unavailable": "לא זמין.",
+      "what": "מה קרה",
+      "last24h": "24 שעות",
+      "last7d": "7 ימים",
+      "lastSeen": "לאחרונה"
+    },
+    "kind": {
+      "server_error": "שגיאת שרת",
+      "email_failed": "מייל לא נשלח",
+      "ai_failed": "תקלת AI",
+      "ai_fallback": "מעבר לספק AI אחר"
+    },
+    "speed": {
+      "route": "בקשה",
+      "typical": "בדרך כלל",
+      "slow": "כשאיטי",
+      "requests": "בקשות",
+      "none": "אין בקשות מאז שהשרת עלה.",
+      "note": "מאז שהשרת עלה, האיטיות ביותר ראשונות."
+    },
+    "settings": {
+      "groq": "Groq (AI)",
+      "gemini": "Gemini (AI)",
+      "email_onboarding": "מיילים לאימות",
+      "email_notifications": "מיילים של התראות",
+      "email_newsletter": "מיילים של הניוזלטר",
+      "weekly_newsletter": "משימת הניוזלטר השבועי",
+      "proxy_secret": "הסוד של ה-Worker",
+      "set": "מוגדר",
+      "not_set": "חסר",
+      "accepted": "מתקבל",
+      "rejected": "לא מתקבל",
+      "unknown": "מוגדר, עוד אין מבקרים"
+    },
+    "github": {
+      "ci": "CI, main",
+      "security": "אבטחה, main",
+      "ciLatest": "CI, אחרון",
+      "securityLatest": "אבטחה, אחרון",
+      "smokeProduction": "בדיקת עשן, האתר הראשי",
+      "smokeDev": "בדיקת עשן, אתר הפיתוח",
+      "success": "עבר",
+      "failure": "נכשל",
+      "cancelled": "בוטל",
+      "other": "לא ברור",
+      "none": "לא נמצאה הרצה",
+      "failed": "לא הצלחנו לקרוא מ-GitHub. מותרות 60 בקשות בשעה, אז אפשר לנסות שוב מאוחר יותר."
+    }
   }
 }

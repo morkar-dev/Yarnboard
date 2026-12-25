@@ -279,6 +279,35 @@ page. Both runs need `NEWSLETTER_CRON_TOKEN` on the server and as a
 repository secret. The held draft lives in the `weekly_newsletter_draft`
 table: run `flask --app wsgi init-db` once on an existing database to add it.
 
+## Site status page
+
+Admins get **Site status** in the account menu (`/admin/status`): for
+production and dev, an overall "all fine / something is wrong", then
+errors, response times, settings, user and pattern counts, the newsletter,
+and the latest GitHub checks. The code is in `backend/app/status/` and
+`frontend/src/pages/AdminStatusPage.tsx`.
+
+- Each site reports on itself, and fetches the other's report server to
+  server with a token that never reaches the browser. If one site is down,
+  open the page on the other (you need an admin account on both).
+- Server errors, AI and email failures and sign-ups are counted by the hour
+  in the `stat_event` table: the route pattern or provider and the error
+  type, never messages, addresses or users. Error rows are deleted after 30
+  days. A worker killed by the timeout or a database outage can't be
+  counted; Render's log has those.
+- Response times are kept in memory, so they start over on every restart.
+- GitHub results are fetched by the browser from the public API (allowed in
+  `frontend/public/_headers`).
+
+Setup, on each site:
+
+1. Run `flask --app wsgi init-db` once to add the `stat_event` table. Until
+   then everything else works and the page says errors aren't recorded.
+2. On Render, set `STATUS_TOKEN` to a long random string, different on each
+   site, then point each at the other: `STATUS_PEER_URL` is the other
+   service's `https://...onrender.com` address and `STATUS_PEER_TOKEN` is
+   the other service's `STATUS_TOKEN`.
+
 ## GitLab CI
 
 The repository lives on GitHub (`morkar-dev/Yarnboard`); `.github/workflows/`

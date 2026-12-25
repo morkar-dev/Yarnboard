@@ -21,6 +21,8 @@ Tables:
     shared a pattern with you". See User.notification_settings for the
     per-type email/in-app toggles that gate whether one of these actually
     gets created (see notifications.py's notify() helper).
+  - StatEvent: hourly counts of errors, provider failures and sign-ups for
+    the admin status page. Holds no user data.
 """
 
 from urllib.parse import urlparse
@@ -750,3 +752,30 @@ class WeeklyNewsletterDraft(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+class StatEvent(db.Model):
+    """
+    Hourly counts behind the admin status page (see status/recorder.py):
+    server errors, AI and email failures, and sign-ups. One row per hour
+    and kind of thing, so a burst of the same error raises `count` instead
+    of adding rows.
+
+    Only what identifies the *problem* is stored: a route pattern
+    ("GET /api/patterns/<int:pattern_id>"), a provider name, an exception
+    type. Never messages, real URLs, users, emails or request contents.
+    """
+
+    __tablename__ = "stat_event"
+
+    id = db.Column(db.Integer, primary_key=True)
+    # Start of the hour, in UTC (naive, like every other timestamp here).
+    hour = db.Column(db.DateTime, nullable=False)
+    kind = db.Column(db.String(30), nullable=False)
+    name = db.Column(db.String(150), nullable=False, default="")
+    detail = db.Column(db.String(150), nullable=False, default="")
+    count = db.Column(db.Integer, nullable=False, default=1)
+    first_seen = db.Column(db.DateTime, nullable=False)
+    last_seen = db.Column(db.DateTime, nullable=False)
+
+    __table_args__ = (db.UniqueConstraint("hour", "kind", "name", "detail", name="uq_stat_event_hour"),)
