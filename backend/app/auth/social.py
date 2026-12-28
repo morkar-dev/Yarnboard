@@ -257,17 +257,20 @@ def _expired():
     }), 400
 
 
-def _account_to_connect(profile: Profile) -> User | None:
-    """The existing account this person must prove is theirs, if any.
+def _must_connect(user: User, profile: Profile) -> bool:
+    """Whether this person must prove that `user`, which has their email, is
+    theirs.
 
     An account whose email nobody ever confirmed doesn't count once the
     provider vouches for the address: whoever made it never showed that it
     was theirs. finish() takes it over.
     """
+    return user.email_verified or not profile.email_verified
+
+
+def _account_to_connect(profile: Profile) -> User | None:
     user = User.query.filter_by(email=profile.email).first()
-    if user and (user.email_verified or not profile.email_verified):
-        return user
-    return None
+    return user if user and _must_connect(user, profile) else None
 
 
 @auth_bp.route("/auth/pending", methods=["GET"])
@@ -339,12 +342,14 @@ def finish_sign_up():
             "max": USERNAME_MAX_LENGTH,
         }), 400
 
-    if _account_to_connect(profile):
+    # Looked up once: a second look could find an account made in between,
+    # and replace it without this check.
+    user = User.query.filter_by(email=profile.email).first()
+    if user and _must_connect(user, profile):
         return jsonify({
             "error": "A user with that email or username already exists",
             "code": "account_already_exists",
         }), 409
-    user = User.query.filter_by(email=profile.email).first()
     if User.query.filter(User.username == username, User.id != (user.id if user else None)).first():
         return _username_taken()
 

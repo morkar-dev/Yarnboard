@@ -267,6 +267,16 @@ def test_an_unproven_email_must_be_confirmed_first(client, provider, emails, nam
     assert logged_in_as(client) == "jane"
 
 
+def test_an_unproven_email_never_replaces_an_unconfirmed_account(client, provider):
+    """Including one made after they came back from the provider."""
+    sign_in(client, provider, "microsoft", email="jane@example.com")
+    make_user(email="jane@example.com", verified=False)
+    response = client.post("/api/auth/finish", json={"username": "jane"})
+    assert response.get_json()["code"] == "account_already_exists"
+    user = User.query.one()
+    assert user.username == "existing" and user.password_hash
+
+
 def test_microsofts_own_addresses_need_no_confirmation(client, provider):
     sign_in(client, provider, "microsoft", email="jane@hotmail.com")
     assert client.post("/api/auth/finish", json={"username": "jane"}).get_json()["logged_in"] is True
