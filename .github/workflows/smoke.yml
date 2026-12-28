@@ -16,8 +16,8 @@ name: Smoke
 #
 # Needs repository secrets SMOKE_DEV_EMAIL, SMOKE_DEV_PASSWORD,
 # SMOKE_PROD_EMAIL, SMOKE_PROD_PASSWORD. The repository variables
-# SMOKE_DEV_URL, SMOKE_PROD_URL, SMOKE_DEV_API_URL and SMOKE_PROD_API_URL
-# are optional overrides of the addresses below.
+# SMOKE_DEV_URL, SMOKE_PROD_URL, SMOKE_PROD_PAGE_URL, SMOKE_DEV_API_URL and
+# SMOKE_PROD_API_URL are optional overrides of the addresses below.
 
 on:
   push:
@@ -97,6 +97,8 @@ jobs:
     env:
       HOME: /root
       SMOKE_BASE_URL: ${{ vars.SMOKE_PROD_URL || 'https://www.yarnboard.net' }}
+      # Same Worker, without Bot Fight Mode in front -- see e2e-smoke/fixtures.ts.
+      SMOKE_PAGE_URL: ${{ vars.SMOKE_PROD_PAGE_URL || 'https://yarnboard.morkar9696.workers.dev' }}
       SMOKE_API_URL: ${{ vars.SMOKE_PROD_API_URL || 'https://yarnboard.onrender.com' }}
       SMOKE_EMAIL: ${{ secrets.SMOKE_PROD_EMAIL }}
       SMOKE_PASSWORD: ${{ secrets.SMOKE_PROD_PASSWORD }}

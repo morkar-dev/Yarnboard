@@ -7,6 +7,7 @@ import {
   AUTH_FILE,
   SMOKE_BASE_URL,
   SMOKE_EMAIL,
+  SMOKE_PAGE_URL,
   SMOKE_PASSWORD,
   SMOKE_PATTERN_TITLE,
   STATE_FILE,
@@ -75,6 +76,17 @@ export default async function globalSetup() {
       throw new Error(`[smoke] login as the smoke account failed: HTTP ${login.status()} ${await login.text()}`);
     }
     const { username } = await login.json();
+
+    // The session cookie belongs to one host, so log in on the browser
+    // test's address too when it's a different one.
+    if (SMOKE_PAGE_URL() !== SMOKE_BASE_URL()) {
+      const pageLogin = await api.post(`${SMOKE_PAGE_URL()}/api/login`, {
+        data: { email: SMOKE_EMAIL(), password: SMOKE_PASSWORD() },
+      });
+      if (!pageLogin.ok()) {
+        throw new Error(`[smoke] login at ${SMOKE_PAGE_URL()} failed: HTTP ${pageLogin.status()} ${await pageLogin.text()}`);
+      }
+    }
 
     const patternId = await createFreshSmokePattern(api, username);
 
