@@ -40,7 +40,7 @@ import uuid
 from .. import offers, photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, PatternViewer, StitchFiddleLink, User, UserChartProgress, UserPatternProgress
+from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Notification, Pattern, PatternShare, PatternViewer, StitchFiddleLink, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..translation_sync import drop_corrected, retranslate, stale_to_dict, sync_translation
 from ..scraper import (
@@ -982,6 +982,7 @@ def delete_pattern(pattern_id):
     # No cascade does this one, and the database refuses to delete a pattern
     # a link still points to.
     StitchFiddleLink.query.filter_by(imported_pattern_id=pattern_id).update({"imported_pattern_id": None})
+    Notification.query.filter(Notification.link.in_(offers.pattern_links([pattern_id]))).delete()
     db.session.delete(pattern)
     db.session.commit()
 

@@ -25,7 +25,7 @@ import requests
 from flask import Blueprint, current_app, request, jsonify
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..account_deletion import delete_account, deletion_summary, is_last_admin
+from ..account_deletion import LastAdmin, delete_account, deletion_summary
 from ..email import send_verification_email
 from ..extensions import db, bcrypt, limiter
 from ..models import Notification, Pattern, User, UserPatternProgress
@@ -453,14 +453,13 @@ def delete_own_account():
         # "logged out".
         return jsonify({"error": "That password isn't right.", "code": "wrong_password"}), 403
 
-    if is_last_admin(user):
+    try:
+        delete_account(user)
+    except LastAdmin:
         return jsonify({
             "error": "This is the only admin account. Make someone else an admin first.",
             "code": "last_admin",
         }), 409
-
-    try:
-        delete_account(user)
     except SQLAlchemyError:
         current_app.logger.exception("Failed to delete an account")
         return jsonify({

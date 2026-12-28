@@ -28,7 +28,11 @@ from .models import (
     saved_patterns,
 )
 from .notifications import is_enabled
-from .offers import OFFER_LIFETIME, delete_patterns, lock_patterns, offer_link, settle, utcnow
+from .offers import OFFER_LIFETIME, delete_patterns, lock_patterns, offer_link, pattern_links, settle, utcnow
+
+
+class LastAdmin(Exception):
+    """The account is the only admin's, so it can't be deleted."""
 
 
 def is_last_admin(user: User) -> bool:
@@ -62,8 +66,16 @@ def deletion_summary(user: User) -> dict:
 def delete_account(user: User) -> None:
     """Delete `user` and everything tied to them, and offer the patterns
     others were using to those people. Raises, with nothing changed, if any
-    of it fails. The emails go out afterwards and are best-effort."""
+    of it fails (LastAdmin for the only admin). The emails go out afterwards and are best-effort."""
     try:
+        if user.is_admin:
+            # Two admins leaving at once: the second waits here until the
+            # first is gone, and then sees that they're the last.
+            db.session.execute(
+                select(User.id).where(User.is_admin.is_(True)).order_by(User.id).with_for_update()
+            ).all()
+            if is_last_admin(user):
+                raise LastAdmin
         recipients = _delete_account(user.id, user.username)
         db.session.commit()
     except Exception:
@@ -89,7 +101,7 @@ def _delete_account(user_id: int, username: str) -> dict[int, list[tuple[int, st
     # These name the user ("alex shared ..."), or are about their patterns.
     Notification.query.filter(db.or_(
         Notification.user_id == user_id,
-        Notification.link.in_([f"/pattern/{i}" for i in pattern_ids]),
+        Notification.link.in_(pattern_links(pattern_ids)),
         db.and_(
             Notification.type == "pattern_shared",
             Notification.message.startswith(f'{username} shared "', autoescape=True),
@@ -101,6 +113,8 @@ def _delete_account(user_id: int, username: str) -> dict[int, list[tuple[int, st
     db.session.execute(saved_patterns.delete().where(saved_patterns.c.user_id == user_id))
     NewsletterIssue.query.filter_by(sent_by_id=user_id).update({"sent_by_id": None}, synchronize_session=False)
 
+    # Still open from the uploader before this one; made anew below.
+    PatternOffer.query.filter(PatternOffer.pattern_id.in_(pattern_ids)).delete(synchronize_session=False)
     recipients = _offer_patterns(pattern_ids)
     kept_ids = {pattern_id for offered in recipients.values() for pattern_id, _ in offered}
     delete_patterns(set(pattern_ids) - kept_ids)

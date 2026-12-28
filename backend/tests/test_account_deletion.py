@@ -325,6 +325,28 @@ def test_a_taken_over_pattern_outlives_the_other_offers(as_user, people):
     assert pattern.is_public and pattern.uploader_id == people["admin"]
 
 
+def test_an_admin_leaving_renews_the_offers_on_what_they_took_over(as_user, people):
+    pattern_id = _pattern(people["leaver"], "Both", public=True, shared_with=[people["friend"]])
+    _delete(as_user("leaver"))
+    as_user("admin").post(f"/api/patterns/{pattern_id}/offer/accept")
+    db.session.get(User, people["other"]).is_admin = True
+    db.session.commit()
+
+    assert _delete(as_user("admin")).status_code == 200
+    assert {(o.user_id, o.take_over) for o in PatternOffer.query} == {
+        (people["friend"], False), (people["other"], True),
+    }
+    assert len(_inbox(as_user("friend"))) == 1
+
+
+def test_deleting_a_pattern_on_offer_removes_its_notifications(as_user, people):
+    pattern_id = _pattern(people["leaver"], "Both", public=True, shared_with=[people["friend"]])
+    _delete(as_user("leaver"))
+    as_user("admin").post(f"/api/patterns/{pattern_id}/offer/accept")
+    assert as_user("admin").delete(f"/api/patterns/{pattern_id}").status_code == 200
+    assert _inbox(as_user("friend")) == []
+
+
 def test_a_recipient_leaving_gives_up_their_offers(as_user, people):
     only_friend = _pattern(people["leaver"], "One", shared_with=[people["friend"]])
     also_other = _pattern(people["leaver"], "Two", shared_with=[people["friend"], people["other"]])

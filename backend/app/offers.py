@@ -59,6 +59,11 @@ def offer_link(pattern_id: int) -> str:
     return f"/pattern/{pattern_id}?offer=1"
 
 
+def pattern_links(pattern_ids) -> list[str]:
+    """Every notification link that leads to one of these patterns."""
+    return [link for i in pattern_ids for link in (f"/pattern/{i}", offer_link(i))]
+
+
 def open_offer(pattern_id: int, user_id: int) -> PatternOffer | None:
     return PatternOffer.query.join(Pattern, Pattern.id == PatternOffer.pattern_id).filter(
         PatternOffer.pattern_id == pattern_id,
@@ -87,8 +92,7 @@ def delete_patterns(pattern_ids) -> None:
     StitchFiddleLink.query.filter(StitchFiddleLink.imported_pattern_id.in_(ids)).update(
         {"imported_pattern_id": None}, synchronize_session=False
     )
-    links = [link for i in ids for link in (f"/pattern/{i}", offer_link(i))]
-    Notification.query.filter(Notification.link.in_(links)).delete(synchronize_session=False)
+    Notification.query.filter(Notification.link.in_(pattern_links(ids))).delete(synchronize_session=False)
     Pattern.query.filter(Pattern.id.in_(ids)).delete(synchronize_session=False)
 
 
