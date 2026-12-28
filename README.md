@@ -319,6 +319,26 @@ Setup:
 | Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Choose "Personal Microsoft accounts only". The secret expires; make a new one before then. |
 | Apple | `APPLE_CLIENT_ID` (Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Needs a paid membership, and [Apple says](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple) also an app in the App Store. Doesn't work on localhost. Register the domain we email from, or mail to hidden addresses is dropped. |
 
+**Google**, at https://console.cloud.google.com/auth (free):
+
+1. Create a project. Under Branding, fill in the app name, the site, and the
+   privacy policy and terms links.
+2. Under Audience, choose External, then publish the app.
+3. Under Clients, create a client of type "Web application". Add the return
+   address under "Authorized redirect URIs".
+4. Copy the client ID and secret into Render straight away: the full secret
+   is shown only once.
+
+**Microsoft**, at https://entra.microsoft.com (App registrations):
+
+1. A personal account needs a Microsoft Entra directory first. Signing up for
+   Azure creates one, and may ask for a payment card.
+2. New registration. Supported accounts: "Personal Microsoft accounts only".
+   Redirect URI: type "Web", with the return address.
+3. Copy the "Application (client) ID" into Render as `MICROSOFT_CLIENT_ID`.
+4. Under "Certificates & secrets", make a client secret and copy its *value*
+   (not its ID) into Render. Note when it expires.
+
 ## Site status page
 
 Admins get **Site status** in the account menu (`/admin/status`): for
