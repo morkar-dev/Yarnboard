@@ -4,7 +4,8 @@
  *
  * It describes what the code really does, so a change to any of these
  * needs a change here too: a new service that receives user data
- * (email.py, translation.py, hosting), a new cookie or localStorage key,
+ * (email.py, translation.py, hosting), which countries' content may go to
+ * Gemini (ai_region.py), a new cookie or localStorage key,
  * a new personal field in models.py, or how long something is kept.
  */
 import { useTranslation } from "react-i18next";
@@ -22,7 +23,10 @@ function PrivacyEnglish() {
         <li>We keep what the site needs to work: your account, your patterns and your progress.</li>
         <li>We don't sell your information, show ads or use analytics trackers.</li>
         <li>Your patterns are private until you share or publish them.</li>
-        <li>Photo reading and translation send that content to outside AI services.</li>
+        <li>
+          Photo reading and translation send that content to outside AI services. Which ones depends
+          on your country.
+        </li>
         <li>You can ask us for a copy of your information, or to correct or delete it.</li>
       </ul>
 
@@ -43,8 +47,8 @@ function PrivacyEnglish() {
           stored only as a one-way hash, so we can't read it.
         </li>
         <li>
-          <strong>Patterns you add:</strong> text, links, photos, charts, tags and translations.
-          We remove hidden details, such as location, from photos before saving them.
+          <strong>Patterns you add:</strong> text, links, photos, charts, tags and translations. We
+          remove hidden details, such as location, from photos before saving them.
         </li>
         <li>
           <strong>Your activity on patterns:</strong> steps you ticked, chart squares you marked,
@@ -56,17 +60,18 @@ function PrivacyEnglish() {
           for product update emails.
         </li>
         <li>
-          <strong>Technical information:</strong> your IP address, browser type, and the pages and
-          times of requests. It appears in our hosting providers' logs, and we use the IP address
-          to block abuse. Error logs may also include an email address or a pattern's link.
+          <strong>Technical information:</strong> your IP address, the country it points to, browser
+          type, and the pages and times of requests. It appears in our hosting providers' logs. We
+          use the IP address to block abuse, and the country to choose an AI service (see 5.2).
+          Error logs may also include an email address or a pattern's link.
         </li>
         <li>
           <strong>Messages:</strong> what you write when you email us.
         </li>
       </ul>
       <p>
-        We also count errors and sign-ups per hour. These counts don't identify anyone. Patterns
-        may include the name of their designer, taken from the source.
+        We also count errors and sign-ups per hour. These counts don't identify anyone. Patterns may
+        include the name of their designer, taken from the source.
       </p>
       <p>
         You are not legally required to give us any information. Without a username, email address
@@ -101,8 +106,8 @@ function PrivacyEnglish() {
       <h2 className="h4 mt-4">4. Who can see your patterns</h2>
       <ul>
         <li>
-          <strong>Private</strong> (the default): only you, and the site's administrators when
-          they need to run the site or handle a problem.
+          <strong>Private</strong> (the default): only you, and the site's administrators when they
+          need to run the site or handle a problem.
         </li>
         <li>
           <strong>Shared:</strong> also the people you chose. They see your username, and get an
@@ -155,7 +160,7 @@ function PrivacyEnglish() {
             </tr>
             <tr>
               <td>Google (Gemini)</td>
-              <td>The same, when Groq can't do it</td>
+              <td>The same, when Groq can't do it. Not used in some countries (see 5.2)</td>
               <td>The photos or pattern text</td>
             </tr>
           </tbody>
@@ -163,30 +168,60 @@ function PrivacyEnglish() {
       </div>
       <p>
         5.1. <strong>AI services.</strong> Content goes to them when you ask us to read photos or
-        translate a pattern. If you edit a pattern that already has a translation, the changed
-        lines are sent too. We don't send your name or email address with it. Groq may keep it for up to 30
-        days to look into faults or abuse. Google may use this content to improve its products, and people working for it may read it. So please don't
-        upload photos that show people or personal details.
+        translate a pattern. If you edit a pattern that already has a translation, the changed lines
+        are sent too. We don't send your name or email address with it. Please don't upload photos
+        that show people or personal details.
       </p>
       <p>
-        5.2. <strong>Images from other sites.</strong> A pattern saved from a link may show a photo
+        5.2. <strong>Which AI service is used depends on where you are:</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>
+            European Economic Area (the EU, Iceland, Liechtenstein and Norway), the United Kingdom
+            and Switzerland:
+          </strong>{" "}
+          only Groq. It is the same if we can't tell which country you are in.
+        </li>
+        <li>
+          <strong>Everywhere else, including Israel:</strong> Groq first. If Groq can't do it, the
+          content goes to Google (Gemini).
+        </li>
+      </ul>
+      <ul>
+        <li>
+          <strong>Groq</strong> may keep the content for up to 30 days to look into faults or abuse.
+        </li>
+        <li>
+          <strong>Google</strong> may use the content to improve its products, and people working
+          for it may read it. We use its free plan, which works this way.
+        </li>
+      </ul>
+      <p>
+        5.3. Cloudflare estimates your country from your IP address each time you make a request. We
+        don't save it. It can be wrong, for example if you use a VPN. What counts is where the
+        person making the request is. So if you share or publish a pattern, and someone in another
+        country translates it, its text may go to Google.
+      </p>
+      <p>
+        5.4. <strong>Images from other sites.</strong> A pattern saved from a link may show a photo
         that loads from the original site. That site then receives your IP address, as if you had
         visited it.
       </p>
       <p>
-        5.3. <strong>Links.</strong> Other sites we link to, such as Buy Me a Coffee and Stitch
+        5.5. <strong>Links.</strong> Other sites we link to, such as Buy Me a Coffee and Stitch
         Fiddle, have their own privacy policies.
       </p>
       <p>
-        5.4. We may also pass on information when the law requires it, or to protect our rights or
+        5.6. We may also pass on information when the law requires it, or to protect our rights or
         someone's safety. We never sell it.
       </p>
 
       <h2 className="h4 mt-4">6. Where information is kept</h2>
       <p>
         These companies may keep information outside your country, including in the United States
-        and the European Union. Privacy laws there may differ from yours. We rely on the
-        companies' data protection terms to keep it protected.
+        and the European Union. Privacy laws there may differ from yours. We rely on the companies'
+        data protection terms to keep it protected.
       </p>
 
       <h2 className="h4 mt-4">7. Cookies and browser storage</h2>
@@ -197,8 +232,8 @@ function PrivacyEnglish() {
           With "Remember me" it lasts 30 days, renewed while you use the site, for up to 180 days.
         </li>
         <li>
-          <strong>Cloudflare security cookies:</strong> Cloudflare may set these to tell people
-          from bots.
+          <strong>Cloudflare security cookies:</strong> Cloudflare may set these to tell people from
+          bots.
         </li>
         <li>
           <strong>Storage in your browser:</strong> your language, chart zoom, row counters,
@@ -237,8 +272,8 @@ function PrivacyEnglish() {
         <li>give you your information in a common file format, to take to another service.</li>
       </ul>
       <p>
-        Write to <MailLink /> from the email address of your account. We will answer within 30
-        days, free of charge. Where the law allows us to refuse a request, we will explain why.
+        Write to <MailLink /> from the email address of your account. We will answer within 30 days,
+        free of charge. Where the law allows us to refuse a request, we will explain why.
       </p>
       <p>
         You can also complain to the Privacy Protection Authority in Israel or, if you live in the
@@ -279,7 +314,9 @@ function PrivacyHebrew() {
         <li>אנחנו שומרים את מה שדרוש להפעלת האתר: החשבון, הדוגמיות וההתקדמות שלכם.</li>
         <li>אנחנו לא מוכרים את המידע שלכם, לא מציגים פרסומות ולא משתמשים בכלי מעקב וניתוח.</li>
         <li>הדוגמיות שלכם פרטיות עד שאתם משתפים או מפרסמים אותן.</li>
-        <li>קריאת תמונות ותרגום שולחים את התוכן הזה לשירותי בינה מלאכותית חיצוניים.</li>
+        <li>
+          קריאת תמונות ותרגום שולחים את התוכן הזה לשירותי בינה מלאכותית חיצוניים, לפי המדינה שלכם.
+        </li>
         <li>אפשר לבקש מאיתנו עותק של המידע שלכם, או לבקש לתקן או למחוק אותו.</li>
       </ul>
 
@@ -289,8 +326,8 @@ function PrivacyHebrew() {
         בעלת השליטה במידע המתואר כאן. ליצירת קשר: <MailLink />.
       </p>
       <p>
-        1.2. מדיניות זו היא חלק מתקנון השימוש. היא מתפרסמת בעברית ובאנגלית. אם יש הבדל בין
-        הגרסאות, הגרסה העברית קובעת.
+        1.2. מדיניות זו היא חלק מתקנון השימוש. היא מתפרסמת בעברית ובאנגלית. אם יש הבדל בין הגרסאות,
+        הגרסה העברית קובעת.
       </p>
 
       <h2 className="h4 mt-4">2. איזה מידע אנחנו אוספים</h2>
@@ -311,9 +348,10 @@ function PrivacyHebrew() {
           <strong>התראות:</strong> ההתראות שלכם, ההגדרות שלכם, והאם ביקשתם לקבל עדכוני מוצר בדוא"ל.
         </li>
         <li>
-          <strong>מידע טכני:</strong> כתובת IP, סוג הדפדפן, והדפים והמועדים של הבקשות. המידע מופיע
-          ביומני הרישום של ספקי האחסון שלנו, ואנחנו משתמשים בכתובת ה-IP כדי לחסום שימוש לרעה.
-          יומני שגיאות עשויים לכלול גם כתובת דוא"ל או קישור לדוגמית.
+          <strong>מידע טכני:</strong> כתובת IP, המדינה שהיא מצביעה עליה, סוג הדפדפן, והדפים והמועדים
+          של הבקשות. המידע מופיע ביומני הרישום של ספקי האחסון שלנו. אנחנו משתמשים בכתובת ה-IP כדי
+          לחסום שימוש לרעה, ובמדינה כדי לבחור שירות בינה מלאכותית (ראו 5.2). יומני שגיאות עשויים
+          לכלול גם כתובת דוא"ל או קישור לדוגמית.
         </li>
         <li>
           <strong>פניות:</strong> מה שאתם כותבים לנו בדוא"ל.
@@ -339,8 +377,8 @@ function PrivacyHebrew() {
           ותיקון תקלות.
         </li>
         <li>
-          <strong>כדי לשלוח עדכוני מוצר</strong>, רק אם הפעלתם אותם. אפשר להפסיק בכל עת בקישור
-          שבכל הודעה או בהגדרות ההתראות.
+          <strong>כדי לשלוח עדכוני מוצר</strong>, רק אם הפעלתם אותם. אפשר להפסיק בכל עת בקישור שבכל
+          הודעה או בהגדרות ההתראות.
         </li>
         <li>
           <strong>כדי לקיים חובות חוקיות</strong>, כשהחוק דורש זאת.
@@ -408,7 +446,7 @@ function PrivacyHebrew() {
             </tr>
             <tr>
               <td>Google (Gemini)</td>
-              <td>אותו הדבר, כש-Groq לא מצליחה</td>
+              <td>אותו הדבר, כש-Groq לא מצליחה. לא בכל המדינות (ראו 5.2)</td>
               <td>התמונות או טקסט הדוגמית</td>
             </tr>
           </tbody>
@@ -417,20 +455,47 @@ function PrivacyHebrew() {
       <p>
         5.1. <strong>שירותי בינה מלאכותית.</strong> התוכן נשלח אליהם כשאתם מבקשים לקרוא תמונות או
         לתרגם דוגמית. אם עורכים דוגמית שכבר יש לה תרגום, גם השורות שהשתנו נשלחות. איננו מצרפים את
-        שמכם או את כתובת הדוא"ל שלכם. Groq עשויה לשמור את התוכן עד 30 יום כדי לבדוק תקלות או שימוש
-        לרעה. Google עשויה להשתמש בתוכן הזה כדי לשפר את מוצריה, ואנשים
-        מטעמה עשויים לקרוא אותו. לכן אנא אל תעלו תמונות שמופיעים בהן אנשים או פרטים אישיים.
+        שמכם או את כתובת הדוא"ל שלכם. אנא אל תעלו תמונות שמופיעים בהן אנשים או פרטים אישיים.
       </p>
       <p>
-        5.2. <strong>תמונות מאתרים אחרים.</strong> דוגמית שנשמרה מקישור עשויה להציג תמונה שנטענת
+        5.2. <strong>השירות שבו נשתמש תלוי במקום שבו אתם נמצאים:</strong>
+      </p>
+      <ul>
+        <li>
+          <strong>
+            האזור הכלכלי האירופי (האיחוד האירופי, איסלנד, ליכטנשטיין ונורווגיה), בריטניה ושווייץ:
+          </strong>{" "}
+          רק Groq. כך גם אם איננו יודעים באיזו מדינה אתם נמצאים.
+        </li>
+        <li>
+          <strong>בכל מקום אחר, כולל ישראל:</strong> קודם Groq. אם Groq לא מצליחה, התוכן נשלח
+          ל-Google (Gemini).
+        </li>
+      </ul>
+      <ul>
+        <li>
+          <strong>Groq</strong> עשויה לשמור את התוכן עד 30 יום כדי לבדוק תקלות או שימוש לרעה.
+        </li>
+        <li>
+          <strong>Google</strong> עשויה להשתמש בתוכן כדי לשפר את מוצריה, ואנשים מטעמה עשויים לקרוא
+          אותו. כך פועלת התוכנית החינמית שלה, שבה אנחנו משתמשים.
+        </li>
+      </ul>
+      <p>
+        5.3. Cloudflare מעריכה את המדינה שלכם לפי כתובת ה-IP בכל בקשה. איננו שומרים אותה. ההערכה
+        עלולה להיות שגויה, למשל אם אתם משתמשים ב-VPN. מה שקובע הוא המקום של מי ששולח את הבקשה. לכן,
+        אם שיתפתם או פרסמתם דוגמית ומישהו במדינה אחרת מתרגם אותה, הטקסט שלה עשוי להישלח ל-Google.
+      </p>
+      <p>
+        5.4. <strong>תמונות מאתרים אחרים.</strong> דוגמית שנשמרה מקישור עשויה להציג תמונה שנטענת
         מהאתר המקורי. במקרה כזה האתר ההוא מקבל את כתובת ה-IP שלכם, כאילו ביקרתם בו.
       </p>
       <p>
-        5.3. <strong>קישורים.</strong> לאתרים אחרים שאנחנו מקשרים אליהם, כמו Buy Me a Coffee
+        5.5. <strong>קישורים.</strong> לאתרים אחרים שאנחנו מקשרים אליהם, כמו Buy Me a Coffee
         ו-Stitch Fiddle, יש מדיניות פרטיות משלהם.
       </p>
       <p>
-        5.4. אנחנו עשויים למסור מידע גם כשהחוק דורש זאת, או כדי להגן על זכויותינו או על בטיחותו של
+        5.6. אנחנו עשויים למסור מידע גם כשהחוק דורש זאת, או כדי להגן על זכויותינו או על בטיחותו של
         אדם. לעולם לא נמכור אותו.
       </p>
 
@@ -487,8 +552,8 @@ function PrivacyHebrew() {
         <li>לתת לכם את המידע שלכם בפורמט קובץ נפוץ, כדי להעביר אותו לשירות אחר.</li>
       </ul>
       <p>
-        כתבו אל <MailLink /> מכתובת הדוא"ל של החשבון. נענה בתוך 30 יום, ללא תשלום. אם החוק מאפשר
-        לנו לסרב לבקשה, נסביר למה.
+        כתבו אל <MailLink /> מכתובת הדוא"ל של החשבון. נענה בתוך 30 יום, ללא תשלום. אם החוק מאפשר לנו
+        לסרב לבקשה, נסביר למה.
       </p>
       <p>
         אפשר גם להתלונן לרשות להגנת הפרטיות בישראל, ולתושבי האיחוד האירופי או בריטניה, לרשות הגנת

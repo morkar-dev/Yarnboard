@@ -131,6 +131,7 @@ def draft_weekly_update(changes: list[dict]) -> dict | None:
     answer = translation._call_model(
         _PROMPT.format(max_items=MAX_ITEMS, icons=", ".join(sorted(UPDATE_ICON_EMOJI)), changes=listed),
         schema=_SCHEMA,
+        for_visitor=False,  # our own release notes, no user content
     )
     # Enforced here too: the model sometimes lists a change as internal
     # and still writes a line for it.

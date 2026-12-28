@@ -43,7 +43,7 @@ def sent(monkeypatch):
 def _answer(monkeypatch, answer):
     prompts = []
 
-    def fake_call_model(prompt, *, images=None, schema=None):
+    def fake_call_model(prompt, *, images=None, schema=None, for_visitor=True):
         prompts.append(prompt)
         return answer
 
@@ -125,7 +125,7 @@ def test_no_changes_means_no_draft_and_no_ai_call(client, token, monkeypatch):
 
 
 def test_an_ai_failure_is_a_clean_502(client, token, monkeypatch):
-    def failing(prompt, *, images=None, schema=None):
+    def failing(prompt, *, images=None, schema=None, for_visitor=True):
         raise translation.TranslationError("busy")
 
     monkeypatch.setattr(translation, "_call_model", failing)
