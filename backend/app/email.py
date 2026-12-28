@@ -10,8 +10,7 @@ Resend account itself is organized (separate keys per sending purpose,
 so each can be revoked/rate-limited/monitored independently):
   - RESEND_ONBOARDING: account-lifecycle emails (send_verification_email).
   - RESEND_NOTIFICATIONS: activity emails about a pattern
-    (send_pattern_updated_email, send_pattern_shared_email,
-    send_patterns_offered_email).
+    (send_pattern_updated_email, send_pattern_shared_email).
   - RESEND_NEWSLETTER: product-update newsletters an admin sends to
     opted-in users (send_newsletter_batch; see newsletter/routes.py).
 If a given category's key isn't set, sends in that category are logged
@@ -151,31 +150,6 @@ def send_pattern_shared_email(to_email: str, sharer_username: str, pattern) -> N
         f"<p><strong>{html.escape(sharer_username)}</strong> shared a pattern with you on "
         f"Yarnboard: <strong>{html.escape(pattern.title)}</strong>.</p>"
         f'<p><a href="{pattern_url}">View the pattern</a></p>'
-    )
-
-    _deliver("RESEND_NOTIFICATIONS", to_email, subject, html_body)
-
-
-def send_patterns_offered_email(to_email: str, patterns: list[tuple[int, str]], days: int) -> None:
-    """
-    Tell `to_email` that `patterns` ((id, title) pairs) lost their owner and
-    can be kept for `days` more days. One email however many there are, and
-    it doesn't name the person who left. Raises requests.RequestException on
-    delivery failure.
-    """
-    from .offers import offer_link
-
-    app_url = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173")
-    # Titles are attacker-controlled, as in the emails above.
-    items = "".join(
-        f'<li><a href="{app_url}{offer_link(pattern_id)}">{html.escape(title)}</a></li>'
-        for pattern_id, title in patterns
-    )
-    subject = "Patterns you can keep on Yarnboard"
-    html_body = (
-        "<p>A Yarnboard user deleted their account. You can keep these patterns of theirs:</p>"
-        f"<ul>{items}</ul>"
-        f"<p>Open each one to keep it. After {days} days, the ones nobody kept are deleted.</p>"
     )
 
     _deliver("RESEND_NOTIFICATIONS", to_email, subject, html_body)

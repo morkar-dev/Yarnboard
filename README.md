@@ -109,14 +109,6 @@ hot-reload -- see Local setup below.
   it lasts 30 days, renewed while the account is in use, for at most 180
   days per login. Changing the password or deleting the account ends every
   session of that account (see `backend/app/utils.py`).
-- **Deleting an account** (`backend/app/account_deletion.py`, page
-  `/settings/account`): asks for the password, then deletes the account and
-  everything tied to it in one transaction. Patterns others were using are
-  offered to them for 30 days, without the uploader's name
-  (`backend/app/offers.py`): people a pattern was shared with can each keep
-  a private copy, and admins can take over a community pattern, which stays
-  public meanwhile. What nobody keeps is deleted. The only admin can't
-  delete their account.
 - **Security**: login, register, and resend-verification are rate
   limited per IP (Flask-Limiter); the app refuses to start in production
   if `SECRET_KEY` is left at its insecure default; passwords must be at
@@ -441,10 +433,6 @@ frontend/backend services) -- Flask serves the built React app itself.
    `DATABASE_URL=<neon-connection-string> flask --app wsgi add-translation-stale-column`
    -- before the backend that uses it is deployed; it works on local
    SQLite too.
-   For account deletion, run
-   `DATABASE_URL=<neon-connection-string> flask --app wsgi add-account-deletion`
-   -- before the backend that uses it is deployed. On local SQLite, delete
-   `yarnboard.db` and re-run `init-db` instead.
 5. Grant yourself edit-any-pattern rights once:
    `DATABASE_URL=<neon-connection-string> flask --app wsgi make-admin you@example.com`.
 

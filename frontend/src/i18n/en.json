@@ -25,8 +25,7 @@
     "searchOpen": "Open search",
     "newsletter": "Send newsletter",
     "updates": "Updates",
-    "status": "Site status",
-    "account": "Account"
+    "status": "Site status"
   },
   "home": {
     "welcome": "Welcome",
@@ -341,8 +340,7 @@
     "originalByOn": "Original pattern by",
     "on": "on",
     "unknownAuthor": "Unknown",
-    "originalSiteFallback": "the original site",
-    "deletedUploader": "a deleted account"
+    "originalSiteFallback": "the original site"
   },
   "checklist": {
     "guestNotice": "You're checking items off as a guest - progress is saved on this device only. Log in to sync it to your account.",
@@ -467,12 +465,7 @@
     "invalid_unsubscribe_token": "This unsubscribe link isn't valid. Log in and turn off product updates in Notification settings.",
     "forbidden": "You don't have permission to do that.",
     "no_translation": "This pattern has no translation in that language.",
-    "database_down": "The database isn't answering, so your login couldn't be checked. Open this page on the other site.",
-    "wrong_password": "That password isn't right.",
-    "last_admin": "This is the only admin account. Make someone else an admin first.",
-    "account_deletion_failed": "We couldn't delete your account, and nothing was changed. Please try again.",
-    "offer_not_found": "This offer has ended.",
-    "offer_already_have": "You already have a pattern from the same source."
+    "database_down": "The database isn't answering, so your login couldn't be checked. Open this page on the other site."
   },
   "unsubscribe": {
     "title": "Unsubscribe",
@@ -666,40 +659,5 @@
       "none": "No run found",
       "failed": "Couldn't read GitHub. It allows 60 requests an hour, so try again later."
     }
-  },
-  "account": {
-    "title": "Your account",
-    "deleteTitle": "Delete account",
-    "loadFailed": "Could not load your account.",
-    "goesHeading": "Deleted right away, for good",
-    "goesDetails": "Your username, email and settings",
-    "goesPrivate_one": "{{count}} private pattern that only you can see",
-    "goesPrivate_other": "{{count}} private patterns that only you can see",
-    "goesActivity": "Your progress, saved patterns, Stitch Fiddle links and notifications",
-    "passedOnHeading": "Passed on to others, without your name",
-    "passedOnShared": "People you shared these with can keep a copy:",
-    "passedOnCommunity": "These stay in the community, and the site admin can take them over:",
-    "passedOnNote": "Patterns nobody keeps are deleted after {{days}} days. Don't want to pass one on? Open it and delete it first.",
-    "passwordLabel": "Your password",
-    "understood": "I understand this can't be undone",
-    "deleteButton": "Delete my account",
-    "deleting": "Deleting...",
-    "deleteFailed": "We couldn't delete your account. Please try again.",
-    "lastAdmin": "This is the only admin account, so it can't be deleted. Make someone else an admin first.",
-    "deletedTitle": "Your account is deleted",
-    "deletedText": "Thank you for knitting and crocheting with us.",
-    "deletedHome": "Back to the home page"
-  },
-  "offer": {
-    "title": "The owner of this pattern deleted their account",
-    "shared": "You can move it to your own patterns until {{date}}. Only you will see your copy.",
-    "community": "You can take it over until {{date}}. It stays in the community under your name. If nobody takes it, it's deleted.",
-    "accept": "Move to my patterns",
-    "acceptCommunity": "Take over this pattern",
-    "decline": "No thanks",
-    "declineConfirm": "You won't be able to open this pattern any more. Continue?",
-    "declineConfirmCommunity": "Unless another admin takes it over, this pattern will leave the community. Continue?",
-    "failed": "That didn't work. Please try again.",
-    "openExisting": "Open it"
   }
 }

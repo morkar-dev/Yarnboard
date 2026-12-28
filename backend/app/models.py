@@ -21,8 +21,6 @@ Tables:
     shared a pattern with you". See User.notification_settings for the
     per-type email/in-app toggles that gate whether one of these actually
     gets created (see notifications.py's notify() helper).
-  - PatternOffer: a deleted user's pattern, offered to someone who was using
-    it (see offers.py).
   - StatEvent: hourly counts of errors, provider failures and sign-ups for
     the admin status page. Holds no user data.
 """
@@ -242,9 +240,7 @@ class Pattern(db.Model):
     # left to do. POST /api/patterns/<id>/retranslate clears it.
     translation_stale = db.Column(db.JSON, nullable=True)
 
-    # NULL only while the pattern is on offer after its uploader deleted
-    # their account (see offers.py).
-    uploader_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=True)
+    uploader_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
 
     # Python-side default=False governs new inserts (every new pattern
@@ -321,7 +317,7 @@ class Pattern(db.Model):
         # Keeps the uploaders in the session, so each pattern.uploader
         # below finds its user there instead of querying for it.
         missing = {p.uploader_id for p in patterns if "uploader" in db.inspect(p).unloaded}
-        missing -= {current_user_id, None}
+        missing.discard(current_user_id)
         uploaders = (  # noqa: F841 -- held on purpose, see above
             User.query.options(db.lazyload(User.saved_patterns)).filter(User.id.in_(missing)).all()
             if missing else []
@@ -670,33 +666,6 @@ class PatternShare(db.Model):
             "username": self.user.username if self.user else None,
             "can_edit": self.can_edit,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-        }
-
-
-class PatternOffer(db.Model):
-    """
-    One person's chance to keep a pattern whose uploader deleted their
-    account (see offers.py). `take_over` is an admin's offer of a community
-    pattern: accepting makes them its uploader. Otherwise it's an offer of
-    a private copy, for someone the pattern was shared with. Deleted once
-    answered or expired.
-    """
-
-    __tablename__ = "pattern_offer"
-
-    id = db.Column(db.Integer, primary_key=True)
-    pattern_id = db.Column(db.Integer, db.ForeignKey("pattern.id", ondelete="CASCADE"), nullable=False)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    take_over = db.Column(db.Boolean, nullable=False, default=False)
-    expires_at = db.Column(db.DateTime, nullable=False)
-
-    __table_args__ = (db.UniqueConstraint("pattern_id", "user_id", name="uq_pattern_offer"),)
-
-    def to_dict(self):
-        return {
-            "take_over": self.take_over,
-            # Stored as naive UTC; the Z makes browsers read it as such.
-            "expires_at": f"{self.expires_at.isoformat()}Z",
         }
 
 

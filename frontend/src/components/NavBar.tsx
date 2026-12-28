@@ -87,9 +87,6 @@ export default function NavBar() {
                   <NavDropdown.Item as={Link} to="/settings/notifications">
                     {t("nav.notificationSettings")}
                   </NavDropdown.Item>
-                  <NavDropdown.Item as={Link} to="/settings/account">
-                    {t("nav.account")}
-                  </NavDropdown.Item>
                   {user.is_admin && (
                     <>
                       <NavDropdown.Item as={Link} to="/admin/newsletter">

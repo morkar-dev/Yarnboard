@@ -15,8 +15,6 @@ export const USERS = {
   alice: { email: "alice@e2e.test", username: "e2e_alice", password: "password123" },
   bob: { email: "bob@e2e.test", username: "e2e_bob", password: "password123" },
   carol: { email: "carol@e2e.test", username: "e2e_carol", password: "password123" },
-  leaver: { email: "leaver@e2e.test", username: "e2e_leaver", password: "password123" },
-  friend: { email: "friend@e2e.test", username: "e2e_friend", password: "password123" },
 } as const;
 
 export const PATTERNS = {
