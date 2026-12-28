@@ -117,7 +117,7 @@ def _after_request(response):
             samples = seen.durations.setdefault(_route(), deque(maxlen=SAMPLES_PER_ROUTE))
             samples.append((time.perf_counter() - started) * 1000)
     # Counted here, so the sign-up code needn't know about it.
-    if request.endpoint == "auth.register" and response.status_code == 201:
+    if request.endpoint in ("auth.register", "auth.finish_sign_up") and response.status_code == 201:
         record(SIGNUP)
     return response
 

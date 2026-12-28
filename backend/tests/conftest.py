@@ -29,6 +29,7 @@ import tempfile
 import pytest
 
 from app import create_app
+from app.auth.providers import PROVIDERS
 from app.extensions import db as _db
 
 
@@ -41,7 +42,10 @@ def _no_real_ai_providers(monkeypatch):
 
 
 @pytest.fixture()
-def app():
+def app(monkeypatch):
+    for provider in PROVIDERS.values():
+        for name in provider.env_vars:
+            monkeypatch.delenv(name, raising=False)
     db_fd, db_path = tempfile.mkstemp(suffix=".db")
 
     flask_app = create_app(config_overrides={

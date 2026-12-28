@@ -99,7 +99,8 @@ hot-reload -- see Local setup below.
   the logged-in user. No larger state library -- the app is small enough
   that page-local `useState` plus one context is sufficient.
 - **Auth**: server-side session cookies (Flask's signed session) plus
-  bcrypt password hashing. Since frontend and backend are one combined
+  bcrypt password hashing, or a Google, Apple or Microsoft account (see
+  "Sign in with Google, Apple and Microsoft"). Since frontend and backend are one combined
   service in production, they're always same-origin -- an ordinary `Lax`
   session cookie (just `Secure`, since prod is HTTPS) is enough, no
   cross-site cookie workaround needed (see `backend/app/config.py`). CORS
@@ -282,6 +283,41 @@ Until 12:00 an admin can change it or stop it on the newsletter page. At
 page. Both runs need `NEWSLETTER_CRON_TOKEN` on the server and as a
 repository secret. The held draft lives in the `weekly_newsletter_draft`
 table: run `flask --app wsgi init-db` once on an existing database to add it.
+
+## Sign in with Google, Apple and Microsoft
+
+People can sign up and log in with these accounts
+(`backend/app/auth/social.py`, `providers.py`). Yarnboard keeps the email,
+the full name (private, and optional) and the provider's id for the account,
+which is how it knows them next time. Other people only see the username they
+pick.
+
+- **An email that already has an account** isn't enough to get in: its
+  password is asked for once, which connects the two.
+- **Emails are confirmed** by the provider. Microsoft's docs say its email
+  can be wrong, so an address outside Outlook, Hotmail, Live and MSN gets
+  our own confirmation link first.
+- **Microsoft** means personal accounts only, not work or school ones.
+- These accounts have an empty `password_hash` and can't use the password form.
+
+Setup:
+
+1. Create the table once per database:
+   `DATABASE_URL=<neon-connection-string> flask --app wsgi init-db`. Until
+   then only these buttons fail; the rest of the site isn't affected.
+2. `PUBLIC_APP_URL` on each Render service must be the exact address people
+   use (`https://www.yarnboard.net` for prod, with `www`; the `workers.dev`
+   address for dev). Providers return there, and so must the login cookie.
+3. Create an app at each provider, for dev and prod separately, with the
+   return address `<PUBLIC_APP_URL>/api/auth/<google|apple|microsoft>/callback`.
+4. Put its values in Render (Environment). A button appears once all of its
+   provider's values are set; delete one to turn it off.
+
+| Provider | Values | Good to know |
+| --- | --- | --- |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Publish the app, or only test users can sign in. Needs a privacy policy link. |
+| Microsoft | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Choose "Personal Microsoft accounts only". The secret expires; make a new one before then. |
+| Apple | `APPLE_CLIENT_ID` (Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Needs a paid membership, and [Apple says](https://developer.apple.com/documentation/signinwithapple/configuring-your-environment-for-sign-in-with-apple) also an app in the App Store. Doesn't work on localhost. Register the domain we email from, or mail to hidden addresses is dropped. |
 
 ## Site status page
 

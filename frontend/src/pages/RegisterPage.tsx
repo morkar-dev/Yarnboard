@@ -3,6 +3,7 @@ import { Alert, Button, Card, Col, Form, InputGroup, Row } from "react-bootstrap
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CheckIcon, CircleIcon, EyeIcon, EyeOffIcon } from "../components/Icons";
+import SocialSignIn from "../components/SocialSignIn";
 import { useAuth } from "../context/AuthContext";
 import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 
@@ -175,6 +176,7 @@ export default function RegisterPage() {
                 {submitting ? t("auth.register.submitting") : t("auth.register.submit")}
               </Button>
             </Form>
+            <SocialSignIn />
           </Card.Body>
         </Card>
       </Col>

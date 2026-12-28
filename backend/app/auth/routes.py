@@ -3,9 +3,9 @@ Account endpoints: register, login, logout, the current-user profile, and
 email verification (verify-email, resend-verification).
 
 Auth is plain server-side session cookies (Flask's signed session, backed
-by SECRET_KEY) plus bcrypt password hashing -- no JWTs, no third-party
-auth provider. That's a deliberate size-appropriate choice for this app;
-see config.py for the cookie's Secure flag in production (a single Flask
+by SECRET_KEY) plus bcrypt password hashing, or signing in with Google,
+Apple or Microsoft (social.py). That's a deliberate size-appropriate choice
+for this app; see config.py for the cookie's Secure flag in production (a single Flask
 service serves both the API and the built frontend, so this is always
 same-origin -- no cross-site cookie workaround needed).
 
@@ -231,9 +231,12 @@ def login():
     # real one. Skipping the check outright when `user` is None (the
     # previous short-circuit) made response time a reliable side-channel
     # for enumerating registered emails.
-    password_hash = user.password_hash if user else _DUMMY_PASSWORD_HASH
+    # An account made with Google, Apple or Microsoft has no password; it's
+    # treated the same way.
+    has_password = bool(user and user.password_hash)
+    password_hash = user.password_hash if has_password else _DUMMY_PASSWORD_HASH
     password_ok = bcrypt.check_password_hash(password_hash, password)
-    if not user or not password_ok:
+    if not has_password or not password_ok:
         return jsonify({"error": "Invalid email or password", "code": "invalid_credentials"}), 401
 
     if not user.email_verified:

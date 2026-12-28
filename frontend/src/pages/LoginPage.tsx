@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Card, Col, Form, Row } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, resendVerification } from "../api/client";
+import SocialSignIn from "../components/SocialSignIn";
 import { useAuth } from "../context/AuthContext";
 import { useApiErrorMessage } from "../i18n/useApiErrorMessage";
 
@@ -16,6 +17,10 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Why signing in with Google, Apple or Microsoft didn't work: the server
+  // sends the browser back here with one of the errors.* codes.
+  const [searchParams] = useSearchParams();
+  const signInError = searchParams.get("signin_error");
   // Only login's 403 ("verify your email first") means resending helps --
   // a plain 401 (wrong credentials) shouldn't offer it.
   const [showResend, setShowResend] = useState(false);
@@ -56,6 +61,11 @@ export default function LoginPage() {
             <Card.Title as="h1" className="h3 mb-4">
               {t("auth.login.title")}
             </Card.Title>
+            {signInError && (
+              <Alert variant={signInError === "signin_verify_email" ? "info" : "danger"}>
+                {t([`errors.${signInError}`, "errors.signin_failed"])}
+              </Alert>
+            )}
             <Form onSubmit={handleSubmit}>
               <Form.Group className="mb-3" controlId="login-email">
                 <Form.Label>{t("auth.login.emailLabel")}</Form.Label>
@@ -105,6 +115,7 @@ export default function LoginPage() {
                 {submitting ? t("auth.login.submitting") : t("auth.login.submit")}
               </Button>
             </Form>
+            <SocialSignIn remember={remember} />
           </Card.Body>
         </Card>
       </Col>

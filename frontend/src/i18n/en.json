@@ -90,6 +90,24 @@
       "failed": "Verification failed.",
       "goToLogin": "Go to login",
       "backToLogin": "Back to login"
+    },
+    "social": {
+      "or": "or",
+      "continueWith": "Continue with {{provider}}"
+    },
+    "finish": {
+      "title": "Almost done",
+      "from": "You're signing up with {{provider}} as {{email}}.",
+      "usernameHint": "Other people see this name on patterns you share. It doesn't have to be your real name.",
+      "fullNameLabel": "Full name (optional)",
+      "fullNameHint": "Other people can't see this.",
+      "agree": "By signing up you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>.",
+      "startAgain": "Back to login",
+      "connectTitle": "You already have an account",
+      "connectBody": "{{email}} already has a Yarnboard account. Enter its password once, and from then on you can log in with {{provider}}.",
+      "connectSubmit": "Connect and log in",
+      "connectSubmitting": "Connecting...",
+      "otherBody": "{{email}} already has a Yarnboard account that logs in another way. Use the button below."
     }
   },
   "patterns": {
@@ -465,7 +483,13 @@
     "invalid_unsubscribe_token": "This unsubscribe link isn't valid. Log in and turn off product updates in Notification settings.",
     "forbidden": "You don't have permission to do that.",
     "no_translation": "This pattern has no translation in that language.",
-    "database_down": "The database isn't answering, so your login couldn't be checked. Open this page on the other site."
+    "database_down": "The database isn't answering, so your login couldn't be checked. Open this page on the other site.",
+    "signin_failed": "Signing in didn't work. Please try again, or use your email and password.",
+    "signin_expired": "That sign-in took too long or was interrupted. Please start again.",
+    "signin_no_email": "We didn't get an email address from that account, so we can't use it. Try another way to sign up.",
+    "signin_verify_email": "Please confirm your email first. We've sent a link to your inbox.",
+    "username_taken": "That username is taken. Try another one.",
+    "wrong_password": "That's not the right password."
   },
   "unsubscribe": {
     "title": "Unsubscribe",

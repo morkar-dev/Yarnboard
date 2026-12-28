@@ -140,6 +140,58 @@ export function login(email: string, password: string, remember: boolean) {
   );
 }
 
+export type SignInProvider = "google" | "apple" | "microsoft";
+
+/** The outside accounts this site accepts (see backend/app/auth/social.py). */
+export function fetchSignInProviders() {
+  return request<{ providers: SignInProvider[] }>("/api/auth/providers");
+}
+
+/** Where a "Continue with ..." button goes. A page to visit, not a call to
+ * fetch: it redirects to the provider. */
+export function signInUrl(provider: SignInProvider, language: string, remember: boolean) {
+  return `${BASE_URL}/api/auth/${provider}/start?lang=${language}${remember ? "&remember=1" : ""}`;
+}
+
+export interface PendingSignUp {
+  provider: SignInProvider;
+  email: string;
+  full_name: string;
+  /** An account with this email exists: connect it instead of making one. */
+  account_exists: boolean;
+  /** How that account logs in, when it has no password. */
+  log_in_with: SignInProvider[];
+}
+
+export function fetchPendingSignUp() {
+  return request<PendingSignUp>("/api/auth/pending");
+}
+
+export interface SignUpResult {
+  /** False: the emailed link has to be followed first. */
+  logged_in: boolean;
+  email: string;
+}
+
+export function finishSignUp(
+  username: string,
+  fullName: string,
+  guestProgress: Record<string, Record<string, boolean[]>>,
+) {
+  return withSessionLock(() =>
+    request<SignUpResult>("/api/auth/finish", {
+      method: "POST",
+      body: JSON.stringify({ username, full_name: fullName, guest_progress: guestProgress }),
+    }),
+  );
+}
+
+export function connectAccount(password: string) {
+  return withSessionLock(() =>
+    request<SignUpResult>("/api/auth/connect", { method: "POST", body: JSON.stringify({ password }) }),
+  );
+}
+
 export function logout() {
   return withSessionLock(() => request<{ message: string }>("/api/logout", { method: "POST" }));
 }
