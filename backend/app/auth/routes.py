@@ -1,6 +1,7 @@
 """
 Account endpoints: register, login, logout, the current-user profile, and
-email verification (verify-email, resend-verification).
+email verification (verify-email, resend-verification), and deleting the
+account (account_deletion.py does the work).
 
 Auth is plain server-side session cookies (Flask's signed session, backed
 by SECRET_KEY) plus bcrypt password hashing -- no JWTs, no third-party
@@ -22,11 +23,14 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 from flask import Blueprint, current_app, request, jsonify
+from sqlalchemy.exc import SQLAlchemyError
 
+from ..account_deletion import delete_account, deletion_summary, is_last_admin
 from ..email import send_verification_email
 from ..extensions import db, bcrypt, limiter
 from ..models import Notification, Pattern, User, UserPatternProgress
 from ..notifications import DEFAULTS, NOTIFICATION_TYPES
+from ..offers import purge_expired_sometimes
 from ..utils import end_session, get_current_user_id, renew_session, start_session
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api")
@@ -372,6 +376,9 @@ def profile():
       401:
         description: Not logged in
     """
+    # Every page load comes through here, logged in or not.
+    purge_expired_sometimes()
+
     user_id = get_current_user_id()
     if not user_id:
         return jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401
@@ -395,6 +402,74 @@ def _require_login():
     if not user_id:
         return None, (jsonify({"error": "Unauthorized", "code": "unauthorized"}), 401)
     return User.query.get(user_id), None
+
+
+@auth_bp.route("/account/deletion", methods=["GET"])
+def account_deletion_summary():
+    """What deleting the logged-in user's account would delete and pass on:
+    {private_count, shared: [{id, title}], community: [{id, title}],
+    offer_days, is_last_admin}."""
+    user, error = _require_login()
+    if error:
+        return error
+    return jsonify(deletion_summary(user)), 200
+
+
+@auth_bp.route("/account/delete", methods=["POST"])
+@limiter.limit("10 per hour")
+def delete_own_account():
+    """
+    Delete the logged-in user's account for good, and log them out.
+    ---
+    tags: [Auth]
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [password]
+          properties:
+            password: {type: string}
+    responses:
+      200:
+        description: Account deleted
+      401:
+        description: Not logged in
+      403:
+        description: Wrong password
+      409:
+        description: This is the only admin account
+      500:
+        description: It failed, and nothing was deleted
+    """
+    user, error = _require_login()
+    if error:
+        return error
+
+    password = (request.get_json(silent=True) or {}).get("password")
+    if not isinstance(password, str) or not bcrypt.check_password_hash(user.password_hash, password):
+        # 403, not 401: the session is fine, and the app reads 401 as
+        # "logged out".
+        return jsonify({"error": "That password isn't right.", "code": "wrong_password"}), 403
+
+    if is_last_admin(user):
+        return jsonify({
+            "error": "This is the only admin account. Make someone else an admin first.",
+            "code": "last_admin",
+        }), 409
+
+    try:
+        delete_account(user)
+    except SQLAlchemyError:
+        current_app.logger.exception("Failed to delete an account")
+        return jsonify({
+            "error": "We couldn't delete your account, and nothing was changed. Please try again.",
+            "code": "account_deletion_failed",
+        }), 500
+
+    end_session()
+    return jsonify({"message": "Account deleted."}), 200
 
 
 def _full_notification_settings(user: User) -> dict:
