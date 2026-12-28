@@ -13,6 +13,9 @@
 # Needs the repository secret NEWSLETTER_CRON_TOKEN, equal to the same
 # variable on the production Render service.
 #
+# It calls the API at its onrender.com address: Cloudflare's bot check on
+# www.yarnboard.net answers GitHub's runners with a 403.
+#
 # Run it by hand from the Actions tab: "dry-run" (the default) only writes
 # the draft into the run summary; "review" drafts and emails it for review
 # like the 09:00 run; "send" sends the waiting update like the 12:00 run.
@@ -54,9 +57,14 @@ concurrency:
 jobs:
   newsletter:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Named, so it runs with pipefail: a refused request piped into jq
+        # fails the step instead of passing as a success.
+        shell: bash
     env:
       ON_DEV: ${{ github.event_name == 'workflow_dispatch' && inputs.site == 'dev' }}
-      SITE: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && (vars.SMOKE_DEV_API_URL || 'https://yarnboard-dev-api.onrender.com') || 'https://www.yarnboard.net' }}
+      SITE: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && (vars.SMOKE_DEV_API_URL || 'https://yarnboard-dev-api.onrender.com') || (vars.SMOKE_PROD_API_URL || 'https://yarnboard.onrender.com') }}
       BRANCH: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && 'dev' || 'main' }}
       GH_TOKEN: ${{ github.token }}
       TOKEN: ${{ (github.event_name == 'workflow_dispatch' && inputs.site == 'dev') && secrets.NEWSLETTER_CRON_TOKEN_DEV || secrets.NEWSLETTER_CRON_TOKEN }}
@@ -79,6 +87,13 @@ jobs:
             "0 $((12 - offset)) * * 0") echo "action=send" >> "$GITHUB_OUTPUT" ;;
             *) echo "This run's hour isn't 09:00 or 12:00 in Israel today; the other run is." ;;
           esac
+
+      # Render's free plan sleeps when idle and can take a minute to answer.
+      - name: Wake the API
+        if: steps.time.outputs.action != ''
+        run: |
+          curl -fsS -o /dev/null --max-time 60 --retry 10 --retry-delay 20 --retry-max-time 480 --retry-all-errors \
+            "$SITE/api/health"
 
       - uses: actions/checkout@v4
         if: steps.time.outputs.action == 'dry-run' || steps.time.outputs.action == 'review'

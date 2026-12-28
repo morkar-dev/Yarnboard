@@ -54,6 +54,11 @@ class BaseConfig:
     # Falls back to a local SQLite file so the app runs with zero setup.
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///yarnboard.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Neon suspends an idle database (after 5 minutes by default) and drops
+    # its connections. Check a pooled connection before using it, and replace
+    # it if it's dead: otherwise the first request after a quiet spell fails
+    # with a 500. Costs one round trip per request.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 
     # Comma-separated list of origins allowed to make credentialed requests
     # (i.e. the deployed frontend URL(s)).
