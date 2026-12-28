@@ -6,7 +6,8 @@
   },
   "footer": {
     "buyMeACoffee": "Buy me a coffee",
-    "terms": "Terms of Use"
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy"
   },
   "nav": {
     "brand": "Yarnboard",
@@ -67,6 +68,7 @@
       "usernameLabel": "Username",
       "emailLabel": "Email",
       "passwordLabel": "Password",
+      "agree": "By signing up you agree to the <terms>Terms of Use</terms> and confirm you have read the <privacy>Privacy Policy</privacy>.",
       "submit": "Sign up",
       "submitting": "Creating account...",
       "failed": "Registration failed.",

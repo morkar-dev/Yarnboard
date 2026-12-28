@@ -8,13 +8,8 @@
  * by the site operator -- preserved verbatim, not paraphrased.
  */
 import { useTranslation } from "react-i18next";
+import MailLink from "../components/ContactLink";
 import { isRtl } from "../i18n";
-
-const CONTACT_EMAIL = "moredolls54@gmail.com";
-
-function MailLink() {
-  return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
-}
 
 function TermsHebrew() {
   return (

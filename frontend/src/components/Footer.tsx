@@ -1,6 +1,6 @@
 /** Site-wide footer, rendered on every page (see App.tsx) -- a Buy Me a
- * Coffee link plus the Terms of Use link, kept separate from NavBar
- * since it's support/legal content, not navigation. */
+ * Coffee link plus the Terms of Use and Privacy Policy links, kept
+ * separate from NavBar since it's support/legal content, not navigation. */
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -22,6 +22,9 @@ export default function Footer() {
         </a>
         <Link to="/terms" className="small">
           {t("footer.terms")}
+        </Link>
+        <Link to="/privacy" className="small">
+          {t("footer.privacy")}
         </Link>
       </div>
     </footer>
