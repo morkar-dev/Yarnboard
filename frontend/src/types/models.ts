@@ -51,7 +51,9 @@ export interface Pattern {
   chart_grid: ChartGrid | null;
   translations: PatternTranslations;
   uploader: string;
-  uploader_id: number;
+  /** null while the pattern is on offer after its uploader deleted their
+   * account (see PatternOfferBanner.tsx). */
+  uploader_id: number | null;
   /** Private (false, the default for a new pattern) until the uploader
    * explicitly publishes it -- see POST /api/patterns/<id>/publish. A
    * private pattern may still be visible to specific other users via
@@ -262,11 +264,30 @@ export type NotificationSettings = Record<NotificationType, NotificationChannelS
  * present, is an in-app path (e.g. "/pattern/42") to navigate to on click. */
 export interface AppNotification {
   id: number;
-  type: NotificationType;
+  /** "pattern_offered" has no on/off setting: it's the only word that a
+   * pattern is about to go. */
+  type: NotificationType | "pattern_offered";
   message: string;
   link: string | null;
   read: boolean;
   created_at: string | null;
+}
+
+/** This user's chance to keep a pattern whose uploader deleted their
+ * account (see GET /api/patterns/<id>/offer). */
+export interface PatternOffer {
+  /** An admin's offer of a community pattern, rather than a private copy. */
+  take_over: boolean;
+  expires_at: string;
+}
+
+/** What deleting the account would do (see GET /api/account/deletion). */
+export interface AccountDeletion {
+  private_count: number;
+  shared: { id: number; title: string }[];
+  community: { id: number; title: string }[];
+  offer_days: number;
+  is_last_admin: boolean;
 }
 
 /** A saved Stitch Fiddle (stitchfiddle.com) chart share link -- private to

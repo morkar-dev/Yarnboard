@@ -37,10 +37,10 @@ from sqlalchemy.orm.attributes import flag_modified
 import base64
 import uuid
 
-from .. import photo, transcription, translation
+from .. import offers, photo, transcription, translation
 from ..email import send_pattern_shared_email, send_pattern_updated_email
 from ..extensions import db, limiter
-from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Pattern, PatternShare, PatternViewer, User, UserChartProgress, UserPatternProgress
+from ..models import BOOK_MAX_CHARS, PATTERN_TAGS, Notification, Pattern, PatternShare, PatternViewer, StitchFiddleLink, User, UserChartProgress, UserPatternProgress
 from ..notifications import create_in_app_notification, is_enabled
 from ..translation_sync import drop_corrected, retranslate, stale_to_dict, sync_translation
 from ..scraper import (
@@ -979,10 +979,69 @@ def delete_pattern(pattern_id):
             "code": "edit_forbidden",
         }), 403
 
+    # No cascade does this one, and the database refuses to delete a pattern
+    # a link still points to.
+    StitchFiddleLink.query.filter_by(imported_pattern_id=pattern_id).update({"imported_pattern_id": None})
+    Notification.query.filter(Notification.link.in_(offers.pattern_links([pattern_id]))).delete()
     db.session.delete(pattern)
     db.session.commit()
 
     return jsonify({"message": "Pattern deleted."}), 200
+
+
+def _offer_to_answer(pattern_id: int):
+    """(offer, None) or (None, error_response), with the pattern locked so
+    that answers to its offers come one at a time."""
+    user_id, error = _require_login()
+    if error:
+        return None, error
+    offers.lock_patterns([pattern_id])
+    offer = offers.open_offer(pattern_id, user_id)
+    if not offer:
+        return None, (jsonify({"error": "This offer has ended.", "code": "offer_not_found"}), 404)
+    return offer, None
+
+
+@patterns_bp.route("/<int:pattern_id>/offer", methods=["GET"])
+def get_pattern_offer(pattern_id):
+    """This user's open offer to keep a pattern whose uploader deleted
+    their account (see offers.py): {take_over, expires_at}, or null."""
+    user_id, error = _require_login()
+    if error:
+        return error
+    offer = offers.open_offer(pattern_id, user_id)
+    return jsonify(offer.to_dict() if offer else None), 200
+
+
+@patterns_bp.route("/<int:pattern_id>/offer/accept", methods=["POST"])
+def accept_pattern_offer(pattern_id):
+    """Keep the pattern: a private copy of it, or for an admin's community
+    offer the pattern itself, still public. Returns the pattern the user
+    now owns. 409s if they already have one from the same source."""
+    offer, error = _offer_to_answer(pattern_id)
+    if error:
+        return error
+    user_id = offer.user_id
+    try:
+        pattern = offers.accept(offer)
+    except offers.AlreadyHavePattern as exc:
+        return jsonify({
+            "error": "You already have a pattern from the same source.",
+            "code": "offer_already_have",
+            "existing_pattern_id": exc.pattern_id,
+        }), 409
+    return jsonify({"pattern": pattern.to_dict(current_user_id=user_id)}), 200
+
+
+@patterns_bp.route("/<int:pattern_id>/offer", methods=["DELETE"])
+def decline_pattern_offer(pattern_id):
+    """Say no to the offer. The pattern is deleted once everyone it was
+    offered to has answered."""
+    offer, error = _offer_to_answer(pattern_id)
+    if error:
+        return error
+    offers.decline(offer)
+    return jsonify({"message": "Offer declined."}), 200
 
 
 @patterns_bp.route("/<int:pattern_id>/shares", methods=["GET"])
