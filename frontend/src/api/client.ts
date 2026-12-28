@@ -14,6 +14,7 @@
  * two dev servers really are on different ports.
  */
 import type {
+  AccountDeletion,
   AppNotification,
   NotificationSettings,
   NotificationType,
@@ -21,6 +22,7 @@ import type {
   PatternDraft,
   PatternEditPayload,
   PatternNotification,
+  PatternOffer,
   PatternShare,
   PreviewResponse,
   StitchFiddleLink,
@@ -160,6 +162,18 @@ export function resendVerification(email: string) {
 
 export function fetchProfile() {
   return withSessionLock(() => request<User>("/api/profile"));
+}
+
+/** What deleting the logged-in user's account would delete and pass on. */
+export function fetchAccountDeletion() {
+  return request<AccountDeletion>("/api/account/deletion");
+}
+
+/** Deletes the account for good and logs out. */
+export function deleteAccount(password: string) {
+  return withSessionLock(() =>
+    request<{ message: string }>("/api/account/delete", { method: "POST", body: JSON.stringify({ password }) }),
+  );
 }
 
 // --- Patterns -----------------------------------------------------------
@@ -367,6 +381,22 @@ export function deletePattern(patternId: number) {
   return request<{ message: string }>(`/api/patterns/${patternId}`, {
     method: "DELETE",
   });
+}
+
+/** This user's open offer to keep a pattern whose uploader deleted their
+ * account, or null. */
+export function fetchPatternOffer(patternId: number) {
+  return request<PatternOffer | null>(`/api/patterns/${patternId}/offer`);
+}
+
+/** Keeps the pattern; returns the one the user now owns (a private copy,
+ * or for an admin's community offer the same pattern). */
+export function acceptPatternOffer(patternId: number) {
+  return request<{ pattern: Pattern }>(`/api/patterns/${patternId}/offer/accept`, { method: "POST" });
+}
+
+export function declinePatternOffer(patternId: number) {
+  return request<{ message: string }>(`/api/patterns/${patternId}/offer`, { method: "DELETE" });
 }
 
 /** Everyone a private pattern has been individually shared with (see
