@@ -22,9 +22,7 @@ export default function AttributionTag({ pattern }: { pattern: Pattern }) {
   return (
     <div className="small text-muted d-flex flex-column gap-1 mb-2">
       <span>
-        {t("attribution.uploadedBy")} <strong className="text-body">
-          {pattern.uploader_id === null ? t("attribution.deletedUploader") : pattern.uploader}
-        </strong>
+        {t("attribution.uploadedBy")} <strong className="text-body">{pattern.uploader}</strong>
       </span>
       {pattern.has_source_link ? (
         <span>

@@ -27,8 +27,6 @@ const FIXTURE_USERS = [
   { name: "alice", email: "alice@e2e.test" },
   { name: "bob", email: "bob@e2e.test" },
   { name: "carol", email: "carol@e2e.test" },
-  { name: "leaver", email: "leaver@e2e.test" },
-  { name: "friend", email: "friend@e2e.test" },
 ];
 
 export default async function globalSetup() {

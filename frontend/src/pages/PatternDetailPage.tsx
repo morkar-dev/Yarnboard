@@ -24,7 +24,6 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { resolvePhotoUrl, translatePattern, translatePatternToEnglish } from "../api/client";
 import AttributionTag from "../components/AttributionTag";
-import PatternOfferBanner from "../components/PatternOfferBanner";
 import PatternTagBadges from "../components/PatternTagBadges";
 import CollapsibleCard from "../components/CollapsibleCard";
 import { NoteIcon } from "../components/Icons";
@@ -125,8 +124,6 @@ export default function PatternDetailPage() {
           <PatternTagBadges pattern={pattern} />
         </div>
       )}
-
-      <PatternOfferBanner pattern={pattern} onPatternChange={setPattern} />
 
       {pattern.can_manage && <PatternVisibilityPanel pattern={pattern} onPatternChange={setPattern} />}
 

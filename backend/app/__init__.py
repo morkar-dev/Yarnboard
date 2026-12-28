@@ -399,22 +399,6 @@ def create_app(config_overrides: dict | None = None):
             db.session.commit()
         print("Translation stale column added.")
 
-    @app.cli.command("add-account-deletion")
-    def add_account_deletion():
-        """`flask --app wsgi add-account-deletion` -- one-off, idempotent
-        migration for account deletion: creates the pattern_offer table and
-        lets a pattern be without an uploader while it's on offer (see
-        offers.py). Run it before the backend that uses it is deployed;
-        older backends don't mind. SQLite can't drop a NOT NULL: for a local
-        database, delete yarnboard.db and run init-db instead."""
-        from .models import PatternOffer
-
-        with app.app_context():
-            PatternOffer.__table__.create(db.engine, checkfirst=True)
-            db.session.execute(db.text("ALTER TABLE pattern ALTER COLUMN uploader_id DROP NOT NULL"))
-            db.session.commit()
-        print("Account deletion is ready.")
-
     @app.cli.command("seed-e2e")
     def seed_e2e():
         """`flask --app wsgi seed-e2e` -- wipe and recreate the database
@@ -453,10 +437,6 @@ def create_app(config_overrides: dict | None = None):
                 "e2e_carol", "carol@e2e.test",
                 notification_settings={"pattern_shared": {"email": False, "in_app": True}},
             )
-            # account-deletion.spec.ts deletes e2e_leaver; e2e_friend is who
-            # they shared a pattern with.
-            leaver = make_user("e2e_leaver", "leaver@e2e.test")
-            friend = make_user("e2e_friend", "friend@e2e.test")
             db.session.flush()
 
             instructions = {"Part 1: Cast On": ["Cast on 20 stitches.", "Knit 2 rows."]}
@@ -569,20 +549,7 @@ def create_app(config_overrides: dict | None = None):
                 is_public=False,
             )
 
-            leaver_patterns = [
-                Pattern(
-                    original_url=f"https://example.test/e2e-leaver-{name.lower()}",
-                    title=f"E2E Leaver {name} Pattern",
-                    materials="Test materials",
-                    instructions=instructions,
-                    uploader_id=leaver.id,
-                    is_public=name == "Community",
-                )
-                for name in ("Private", "Shared", "Community")
-            ]
-
             db.session.add_all([
-                *leaver_patterns,
                 english_pattern, hebrew_pattern, private_shared_pattern,
                 editable_shared_pattern, permissions_pattern, unpublished_pattern,
                 notification_pattern_one, notification_pattern_two,
@@ -591,12 +558,11 @@ def create_app(config_overrides: dict | None = None):
 
             db.session.add(PatternShare(pattern_id=private_shared_pattern.id, user_id=bob.id, can_edit=False))
             db.session.add(PatternShare(pattern_id=editable_shared_pattern.id, user_id=bob.id, can_edit=True))
-            db.session.add(PatternShare(pattern_id=leaver_patterns[1].id, user_id=friend.id, can_edit=False))
 
             db.session.commit()
             print(
                 f"Seeded e2e database: users [{admin.username}, {alice.username}, "
-                f"{bob.username}, {carol.username}, {leaver.username}, {friend.username}], 11 patterns."
+                f"{bob.username}, {carol.username}], 8 patterns."
             )
 
     @app.cli.command("e2e-verify-token")

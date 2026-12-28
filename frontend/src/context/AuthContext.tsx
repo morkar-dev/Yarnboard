@@ -37,8 +37,6 @@ interface AuthContextValue {
   login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
-  /** Deletes the account for good; there is no user afterwards. */
-  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -117,14 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     settle(null);
   }
 
-  async function deleteAccount(password: string) {
-    await api.deleteAccount(password);
-    settle(null);
-  }
-
   return (
     <AuthContext.Provider
-      value={{ user, loading, restoring: loading && signedInBefore, unreachable, login, register, logout, deleteAccount }}
+      value={{ user, loading, restoring: loading && signedInBefore, unreachable, login, register, logout }}
     >
       {children}
     </AuthContext.Provider>
