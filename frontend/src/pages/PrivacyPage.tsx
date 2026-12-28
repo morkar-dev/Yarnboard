@@ -91,6 +91,11 @@ function PrivacyEnglish() {
           <strong>To meet legal obligations</strong>, when the law requires it.
         </li>
       </ul>
+      <p>
+        If you live in the European Union or the United Kingdom, the legal bases for these uses are,
+        in the same order: our contract with you, our legitimate interests, your consent, and our
+        legal obligations.
+      </p>
       <p>We don't make automated decisions about you.</p>
 
       <h2 className="h4 mt-4">4. Who can see your patterns</h2>
@@ -228,7 +233,8 @@ function PrivacyEnglish() {
         <li>show you the information we hold about you, or send you a copy;</li>
         <li>correct information that is wrong;</li>
         <li>delete your account and information;</li>
-        <li>limit or stop a use of your information that you object to.</li>
+        <li>limit or stop a use of your information that you object to;</li>
+        <li>give you your information in a common file format, to take to another service.</li>
       </ul>
       <p>
         Write to <MailLink /> from the email address of your account. We will answer within 30
@@ -340,6 +346,10 @@ function PrivacyHebrew() {
           <strong>כדי לקיים חובות חוקיות</strong>, כשהחוק דורש זאת.
         </li>
       </ul>
+      <p>
+        אם אתם גרים באיחוד האירופי או בבריטניה, הבסיסים החוקיים לשימושים האלה הם, לפי אותו סדר:
+        החוזה בינינו, האינטרסים הלגיטימיים שלנו, ההסכמה שלכם והחובות החוקיות שלנו.
+      </p>
       <p>אנחנו לא מקבלים עליכם החלטות אוטומטיות.</p>
 
       <h2 className="h4 mt-4">4. מי יכול לראות את הדוגמיות שלכם</h2>
@@ -473,7 +483,8 @@ function PrivacyHebrew() {
         <li>לעיין במידע שיש לנו עליכם או לקבל עותק שלו;</li>
         <li>לתקן מידע שגוי;</li>
         <li>למחוק את החשבון ואת המידע שלכם;</li>
-        <li>להגביל או להפסיק שימוש במידע שאתם מתנגדים לו.</li>
+        <li>להגביל או להפסיק שימוש במידע שאתם מתנגדים לו;</li>
+        <li>לתת לכם את המידע שלכם בפורמט קובץ נפוץ, כדי להעביר אותו לשירות אחר.</li>
       </ul>
       <p>
         כתבו אל <MailLink /> מכתובת הדוא"ל של החשבון. נענה בתוך 30 יום, ללא תשלום. אם החוק מאפשר
