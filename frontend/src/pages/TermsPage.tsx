@@ -7,38 +7,15 @@
  * those files with paragraphs of legal text. Content supplied directly
  * by the site operator -- preserved verbatim, not paraphrased.
  */
-import type { ReactNode } from "react";
-import { Alert } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import MailLink from "../components/ContactLink";
 import { isRtl } from "../i18n";
-
-/** Notice of the next change to section 11.1, posted 14 days ahead as
- * section 12.1 promises. When it takes effect: move the sentences to the
- * end of 11.1, update both "last updated" dates and remove this. */
-function UpcomingChange({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Alert variant="info">
-      <h2 className="h5">{title}</h2>
-      {children}
-    </Alert>
-  );
-}
 
 function TermsHebrew() {
   return (
     <>
       <h1 className="mb-1">תקנון שימוש – Yarnboard</h1>
-      <p className="text-muted mb-4">9 באוקטובר 2026 · @Mor Karniely</p>
-
-      <UpcomingChange title="שינוי בתקנון החל מ-15 בינואר 2027">
-        <p>לסעיף 11.1 (סגירת חשבון) יתווסף:</p>
-        <p className="mb-0">
-          "דוגמיות ששותפו עם משתמשים אחרים או פורסמו בקהילה יוצעו, ללא שם המשתמש, למי ששותפו איתו
-          או להנהלת האתר למשך 30 ימים. המשתמש מאשר למפעילה להעבירן כך, ומי שבחר לשמור דוגמית יוכל
-          להמשיך להחזיק בה. דוגמית שאיש לא שמר תימחק."
-        </p>
-      </UpcomingChange>
+      <p className="text-muted mb-4">15 בינואר 2027 · @Mor Karniely</p>
 
       <h2 className="h4 mt-4">1. כללי</h2>
       <p>
@@ -185,7 +162,10 @@ function TermsHebrew() {
       <h2 className="h4 mt-4">11. הפסקת שירות וסגירת חשבון</h2>
       <p>
         11.1. המשתמש רשאי לסגור את חשבונו בכל עת. עם סגירת החשבון יימחקו הדוגמיות ונתוני
-        ההתקדמות שלו תוך זמן סביר, למעט מידע שיש חובה לשמור על פי דין.
+        ההתקדמות שלו תוך זמן סביר, למעט מידע שיש חובה לשמור על פי דין. דוגמיות ששותפו עם משתמשים
+        אחרים או פורסמו בקהילה יוצעו, ללא שם המשתמש, למי ששותפו איתו או להנהלת האתר למשך 30
+        ימים. המשתמש מאשר למפעילה להעבירן כך, ומי שבחר לשמור דוגמית יוכל להמשיך להחזיק בה.
+        דוגמית שאיש לא שמר תימחק.
       </p>
       <p>11.2. המפעילה רשאית להשעות או לסגור חשבון של משתמש שהפר את התקנון, לאחר הודעה מראש ככל שהדבר אפשרי.</p>
       <p>
@@ -206,7 +186,7 @@ function TermsHebrew() {
         12.3. לשאלות, הערות או פניות בנוגע לתקנון ניתן לפנות אל: <MailLink />.
       </p>
 
-      <p className="text-muted mt-4">עודכן לאחרונה: 09.10.2026</p>
+      <p className="text-muted mt-4">עודכן לאחרונה: 15.01.2027</p>
     </>
   );
 }
@@ -215,17 +195,7 @@ function TermsEnglish() {
   return (
     <>
       <h1 className="mb-1">Yarnboard – Terms of Use</h1>
-      <p className="text-muted mb-4">Last updated: 9 October 2026</p>
-
-      <UpcomingChange title="A change to these Terms from 15 January 2027">
-        <p>Section 11.1 (closing your account) will also say:</p>
-        <p className="mb-0">
-          "Patterns shared with other Users or published to the community will be offered, without
-          your username, to the people they were shared with or to the Site's admins for 30 days.
-          You allow the Operator to pass them on this way, and anyone who chooses to keep a pattern
-          may go on keeping it. Patterns nobody keeps will be deleted."
-        </p>
-      </UpcomingChange>
+      <p className="text-muted mb-4">Last updated: 15 January 2027</p>
 
       <h2 className="h4 mt-4">1. General</h2>
       <p>
@@ -378,7 +348,10 @@ function TermsEnglish() {
       <p>
         11.1. You may close your account at any time. When an account is closed, its patterns
         and progress data will be deleted within a reasonable time, except information we are
-        required by law to keep.
+        required by law to keep. Patterns shared with other Users or published to the community
+        will be offered, without your username, to the people they were shared with or to the
+        Site's admins for 30 days. You allow the Operator to pass them on this way, and anyone who
+        chooses to keep a pattern may go on keeping it. Patterns nobody keeps will be deleted.
       </p>
       <p>11.2. The Operator may suspend or close the account of a User who has breached these Terms, with advance notice where possible.</p>
       <p>11.3. The Operator may shut down the Site entirely. If so, at least 30 days' notice will be given so Users can save their content.</p>
