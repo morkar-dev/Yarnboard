@@ -152,7 +152,7 @@ def main():
         result["photos"].append({"id": pid, "truth": photo_sets[pid][1], "first": base64.b64encode(photo_sets[pid][0][0]).decode(), "runs": {}})
     global ACCOUNT
     if TOKEN and not ACCOUNT:  # Cloudflare's own build links on this repo carry the account id
-        r = requests.get("https://api.github.com/repos/morkar-dev/Yarnboard/commits/main/check-runs?per_page=100",
+        r = requests.get("https://api.github.com/repos/morkar-dev/Yarnboard/commits/c72640894d9a7acb1c2513e86c3dbe5e55e1a5de/check-runs?per_page=100",
                          headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}"}, timeout=30)
         links = " ".join(c["details_url"] or "" for c in r.json().get("check_runs", [])
                          if c["app"]["slug"] == "cloudflare-workers-and-pages")
