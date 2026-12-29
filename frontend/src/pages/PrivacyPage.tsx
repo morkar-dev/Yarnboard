@@ -8,39 +8,15 @@
  * Gemini (ai_region.py), a new cookie or localStorage key,
  * a new personal field in models.py, or how long something is kept.
  */
-import type { ReactNode } from "react";
-import { Alert } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import MailLink from "../components/ContactLink";
 import { isRtl } from "../i18n";
-
-/** Notice of the next change to this policy, posted at least 14 days ahead
- * as section 12 promises. The text that replaces it goes live together with
- * account deletion. */
-function UpcomingChange({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Alert variant="info">
-      <h2 className="h5">{title}</h2>
-      {children}
-    </Alert>
-  );
-}
 
 function PrivacyEnglish() {
   return (
     <>
       <h1 className="mb-1">Yarnboard – Privacy Policy</h1>
-      <p className="text-muted mb-4">Last updated: 28 December 2026</p>
-
-      <UpcomingChange title="A change to this policy from 15 January 2027">
-        <p>You will be able to delete your account yourself, on a new Account page.</p>
-        <p className="mb-0">
-          Patterns you shared or published will then be offered, without your username, to the
-          people you shared them with or to the site's administrators, for 30 days. They will be
-          notified, and may keep the pattern. Patterns nobody keeps will be deleted. If you don't
-          want a pattern passed on, delete it before you delete your account.
-        </p>
-      </UpcomingChange>
+      <p className="text-muted mb-4">Last updated: 15 January 2027</p>
 
       <h2 className="h4 mt-4">In short</h2>
       <ul>
@@ -143,7 +119,10 @@ function PrivacyEnglish() {
           already made may remain.
         </li>
       </ul>
-      <p>Your email address is never shown to other users.</p>
+      <p>
+        Your email address is never shown to other users. If you delete your account, patterns you
+        shared or published may pass to other people, as explained in section 8.
+      </p>
 
       <h2 className="h4 mt-4">5. Services that receive information</h2>
       <p>We use these companies to run the site. Each one gets only what its task needs.</p>
@@ -274,8 +253,18 @@ function PrivacyEnglish() {
           exists. You can delete a pattern yourself at any time.
         </li>
         <li>
-          <strong>After you ask us to delete your account:</strong> we delete it, with its patterns
-          and progress, within 30 days. Backups may hold a copy for up to 30 more days.
+          <strong>When you delete your account:</strong> we delete your username, email address,
+          password, settings, progress, notifications and the patterns only you could see right
+          away. If you ask us to do it by email, we do it within 30 days. Backups may hold a copy
+          for up to 30 more days.
+        </li>
+        <li>
+          <strong>Patterns you shared, when you delete your account:</strong> each person you shared
+          one with can move a private copy to their own patterns within 30 days.
+        </li>
+        <li>
+          <strong>Patterns you published, when you delete your account:</strong> they stay public
+          for up to 30 days, and the site's administrators can take them over and keep them public.
         </li>
         <li>
           <strong>Server logs:</strong> up to 30 days.
@@ -284,6 +273,12 @@ function PrivacyEnglish() {
           <strong>Emails:</strong> messages you send us are kept as long as needed to handle them.
         </li>
       </ul>
+      <p>
+        These patterns pass on whole, including their photos and the designer's name, but without
+        your username. The people who can keep them get a notification and, unless they turned it
+        off, an email. We delete patterns nobody keeps soon after the 30 days end. If you don't want
+        a pattern passed on, delete it before you delete your account.
+      </p>
       <p>We may keep specific information longer if the law requires it.</p>
 
       <h2 className="h4 mt-4">9. Your rights</h2>
@@ -291,7 +286,10 @@ function PrivacyEnglish() {
       <ul>
         <li>show you the information we hold about you, or send you a copy;</li>
         <li>correct information that is wrong;</li>
-        <li>delete your account and information;</li>
+        <li>
+          delete your account and information. You can also do this yourself on the Account page, in
+          the account menu;
+        </li>
         <li>limit or stop a use of your information that you object to;</li>
         <li>give you your information in a common file format, to take to another service.</li>
       </ul>
@@ -331,16 +329,7 @@ function PrivacyHebrew() {
   return (
     <>
       <h1 className="mb-1">מדיניות פרטיות – Yarnboard</h1>
-      <p className="text-muted mb-4">עודכן לאחרונה: 28 בדצמבר 2026</p>
-
-      <UpcomingChange title="שינוי במדיניות החל מ-15 בינואר 2027">
-        <p>תוכלו למחוק את החשבון בעצמכם, בעמוד חדש בשם "החשבון שלי".</p>
-        <p className="mb-0">
-          דוגמיות ששיתפתם או פרסמתם יוצעו אז, ללא שם המשתמש שלכם, למי ששיתפתם איתו או למנהלי האתר,
-          למשך 30 יום. הם יקבלו התראה ויוכלו לשמור את הדוגמית. דוגמיות שאיש לא שמר יימחקו. אם אינכם
-          רוצים שדוגמית תעבור לאחרים, מחקו אותה לפני מחיקת החשבון.
-        </p>
-      </UpcomingChange>
+      <p className="text-muted mb-4">עודכן לאחרונה: 15 בינואר 2027</p>
 
       <h2 className="h4 mt-4">בקצרה</h2>
       <ul>
@@ -438,7 +427,10 @@ function PrivacyHebrew() {
           שלכם. אפשר לבטל את הפרסום בכל עת, אבל עותקים שאחרים כבר שמרו עשויים להישאר.
         </li>
       </ul>
-      <p>כתובת הדוא"ל שלכם לעולם אינה מוצגת למשתמשים אחרים.</p>
+      <p>
+        כתובת הדוא"ל שלכם לעולם אינה מוצגת למשתמשים אחרים. אם תמחקו את החשבון, דוגמיות ששיתפתם או
+        פרסמתם עשויות לעבור לאחרים, כמוסבר בסעיף 8.
+      </p>
 
       <h2 className="h4 mt-4">5. שירותים שמקבלים מידע</h2>
       <p>אנחנו נעזרים בחברות האלה כדי להפעיל את האתר. כל אחת מקבלת רק את מה שדרוש לתפקידה.</p>
@@ -563,8 +555,17 @@ function PrivacyHebrew() {
           בעצמכם בכל עת.
         </li>
         <li>
-          <strong>אחרי שביקשתם למחוק את החשבון:</strong> נמחק אותו, עם הדוגמיות וההתקדמות, בתוך 30
-          יום. עותק עשוי להישאר בגיבויים עד 30 יום נוספים.
+          <strong>כשאתם מוחקים את החשבון:</strong> שם המשתמש, כתובת הדוא"ל, הסיסמה, ההגדרות,
+          ההתקדמות, ההתראות והדוגמיות שרק אתם יכולתם לראות נמחקים מיד. אם ביקשתם מאיתנו בדוא"ל למחוק
+          את החשבון, נעשה זאת בתוך 30 יום. עותק עשוי להישאר בגיבויים עד 30 יום נוספים.
+        </li>
+        <li>
+          <strong>דוגמיות ששיתפתם, כשאתם מוחקים את החשבון:</strong> כל מי ששיתפתם איתו דוגמית יוכל
+          להעביר עותק פרטי שלה לדוגמיות שלו בתוך 30 יום.
+        </li>
+        <li>
+          <strong>דוגמיות שפרסמתם, כשאתם מוחקים את החשבון:</strong> הן נשארות ציבוריות עד 30 יום,
+          ומנהלי האתר יוכלו לקחת אותן אליהם ולהשאיר אותן ציבוריות.
         </li>
         <li>
           <strong>יומני שרת:</strong> עד 30 יום.
@@ -573,6 +574,11 @@ function PrivacyHebrew() {
           <strong>דוא"ל:</strong> הודעות ששלחתם לנו נשמרות כל עוד הן דרושות לטיפול בפנייה.
         </li>
       </ul>
+      <p>
+        הדוגמיות האלה עוברות בשלמותן, כולל התמונות ושם המעצבים, אבל ללא שם המשתמש שלכם. מי שיכול
+        לשמור אותן מקבל התראה, וגם הודעת דוא"ל אם לא כיבה אותה. דוגמיות שאיש לא שמר נמחקות זמן קצר
+        אחרי תום 30 הימים. אם אינכם רוצים שדוגמית תעבור לאחרים, מחקו אותה לפני מחיקת החשבון.
+      </p>
       <p>ייתכן שנשמור מידע מסוים זמן רב יותר אם החוק מחייב זאת.</p>
 
       <h2 className="h4 mt-4">9. הזכויות שלכם</h2>
@@ -580,7 +586,10 @@ function PrivacyHebrew() {
       <ul>
         <li>לעיין במידע שיש לנו עליכם או לקבל עותק שלו;</li>
         <li>לתקן מידע שגוי;</li>
-        <li>למחוק את החשבון ואת המידע שלכם;</li>
+        <li>
+          למחוק את החשבון ואת המידע שלכם. אפשר לעשות זאת גם בעצמכם, בעמוד "החשבון שלי" בתפריט
+          החשבון;
+        </li>
         <li>להגביל או להפסיק שימוש במידע שאתם מתנגדים לו;</li>
         <li>לתת לכם את המידע שלכם בפורמט קובץ נפוץ, כדי להעביר אותו לשירות אחר.</li>
       </ul>
