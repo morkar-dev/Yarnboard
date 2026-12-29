@@ -16,7 +16,9 @@
  * (CF-Connecting-IP, set by Cloudflare and not forgeable by the client)
  * goes along as X-Yarnboard-Client-IP, together with PROXY_SHARED_SECRET
  * (a `wrangler secret`) proving the header came from this Worker. See
- * client_ip() in backend/app/extensions.py.
+ * client_ip() in backend/app/extensions.py. The visitor's country goes the
+ * same way, as X-Yarnboard-Client-Country: it decides which AI services
+ * their content may go to (backend/app/ai_region.py).
  *
  * Proxying also fixes the 405s: without this Worker, a relative
  * POST /api/... against the Cloudflare domain hit the static-asset
@@ -93,11 +95,13 @@ function apiHeaders(request, env) {
   headers.delete("Origin");
   // Never pass through a client-supplied copy of our own headers.
   headers.delete("X-Yarnboard-Client-IP");
+  headers.delete("X-Yarnboard-Client-Country");
   headers.delete("X-Yarnboard-Proxy-Secret");
   const clientIp = request.headers.get("CF-Connecting-IP");
   if (clientIp && env.PROXY_SHARED_SECRET) {
     headers.set("X-Yarnboard-Client-IP", clientIp);
     headers.set("X-Yarnboard-Proxy-Secret", env.PROXY_SHARED_SECRET);
+    if (request.cf?.country) headers.set("X-Yarnboard-Client-Country", request.cf.country);
   }
   return headers;
 }
