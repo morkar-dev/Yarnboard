@@ -8,15 +8,39 @@
  * Gemini (ai_region.py), a new cookie or localStorage key,
  * a new personal field in models.py, or how long something is kept.
  */
+import type { ReactNode } from "react";
+import { Alert } from "react-bootstrap";
 import { useTranslation } from "react-i18next";
 import MailLink from "../components/ContactLink";
 import { isRtl } from "../i18n";
+
+/** Notice of the next change to this policy, posted at least 14 days ahead
+ * as section 12 promises. The text that replaces it goes live together with
+ * account deletion. */
+function UpcomingChange({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Alert variant="info">
+      <h2 className="h5">{title}</h2>
+      {children}
+    </Alert>
+  );
+}
 
 function PrivacyEnglish() {
   return (
     <>
       <h1 className="mb-1">Yarnboard – Privacy Policy</h1>
       <p className="text-muted mb-4">Last updated: 28 December 2026</p>
+
+      <UpcomingChange title="A change to this policy from 15 January 2027">
+        <p>You will be able to delete your account yourself, on a new Account page.</p>
+        <p className="mb-0">
+          Patterns you shared or published will then be offered, without your username, to the
+          people you shared them with or to the site's administrators, for 30 days. They will be
+          notified, and may keep the pattern. Patterns nobody keeps will be deleted. If you don't
+          want a pattern passed on, delete it before you delete your account.
+        </p>
+      </UpcomingChange>
 
       <h2 className="h4 mt-4">In short</h2>
       <ul>
@@ -308,6 +332,15 @@ function PrivacyHebrew() {
     <>
       <h1 className="mb-1">מדיניות פרטיות – Yarnboard</h1>
       <p className="text-muted mb-4">עודכן לאחרונה: 28 בדצמבר 2026</p>
+
+      <UpcomingChange title="שינוי במדיניות החל מ-15 בינואר 2027">
+        <p>תוכלו למחוק את החשבון בעצמכם, בעמוד חדש בשם "החשבון שלי".</p>
+        <p className="mb-0">
+          דוגמיות ששיתפתם או פרסמתם יוצעו אז, ללא שם המשתמש שלכם, למי ששיתפתם איתו או למנהלי האתר,
+          למשך 30 יום. הם יקבלו התראה ויוכלו לשמור את הדוגמית. דוגמיות שאיש לא שמר יימחקו. אם אינכם
+          רוצים שדוגמית תעבור לאחרים, מחקו אותה לפני מחיקת החשבון.
+        </p>
+      </UpcomingChange>
 
       <h2 className="h4 mt-4">בקצרה</h2>
       <ul>
