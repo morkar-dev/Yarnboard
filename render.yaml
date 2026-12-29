@@ -59,6 +59,24 @@ services:
       # client_ip() in backend/app/extensions.py.
       - key: PROXY_SHARED_SECRET
         sync: false
+      # Sign in with Google, Microsoft and Apple (README section of that
+      # name). A provider with a value missing isn't offered.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
       # Admin status page (README's "Site status page"): the token this site
       # accepts, and the other site's onrender.com address and token.
       - key: STATUS_TOKEN

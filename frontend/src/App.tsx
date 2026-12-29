@@ -12,6 +12,7 @@ import HomePage from "./pages/HomePage";
 const AdminNewsletterPage = lazy(() => import("./pages/AdminNewsletterPage"));
 const AdminStatusPage = lazy(() => import("./pages/AdminStatusPage"));
 const EditPatternPage = lazy(() => import("./pages/EditPatternPage"));
+const FinishSignUpPage = lazy(() => import("./pages/FinishSignUpPage"));
 const LoginPage = lazy(() => import("./pages/LoginPage"));
 const NotificationSettingsPage = lazy(
   () => import("./pages/NotificationSettingsPage"),
@@ -55,6 +56,7 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/register/finish" element={<FinishSignUpPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/patterns" element={<PatternsPage />} />
             <Route path="/community" element={<ToPatterns />} />

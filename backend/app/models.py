@@ -21,10 +21,13 @@ Tables:
     shared a pattern with you". See User.notification_settings for the
     per-type email/in-app toggles that gate whether one of these actually
     gets created (see notifications.py's notify() helper).
+  - SignInIdentity: a Google, Apple or Microsoft account that logs in to a
+    Yarnboard account.
   - StatEvent: hourly counts of errors, provider failures and sign-ups for
     the admin status page. Holds no user data.
 """
 
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from .extensions import db
@@ -44,6 +47,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
+    # Empty for an account made with Google, Apple or Microsoft: it has no
+    # password, and login() refuses it (see SignInIdentity).
     password_hash = db.Column(db.String(128), nullable=False)
     # Can edit ANY pattern, not just their own uploads. Set via the
     # `flask make-admin <email>` CLI command (see app/__init__.py) --
@@ -84,6 +89,23 @@ class User(db.Model):
 
     def __repr__(self):
         return f"<User {self.username}>"
+
+
+class SignInIdentity(db.Model):
+    """A Google, Apple or Microsoft account that logs in to a Yarnboard
+    account (see auth/social.py)."""
+
+    __table_args__ = (db.UniqueConstraint("provider", "subject"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider = db.Column(db.String(20), nullable=False)
+    # The provider's own id for the account. Unlike an email address, it
+    # never changes and is never given to someone else.
+    subject = db.Column(db.String(255), nullable=False)
+    # Private: never shown to other users, who see the username.
+    full_name = db.Column(db.String(120), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
 # The allowed values for each pattern tag (Pattern.difficulty/craft/

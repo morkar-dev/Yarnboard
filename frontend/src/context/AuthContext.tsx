@@ -36,6 +36,11 @@ interface AuthContextValue {
   unreachable?: boolean;
   login: (email: string, password: string, remember: boolean) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
+  /** Create the account of someone who came from Google, Apple or
+   * Microsoft. The result says whether they're logged in now. */
+  finishSignUp: (username: string, fullName: string) => Promise<api.SignUpResult>;
+  /** Connect that sign-in to their existing account, and log in. */
+  connectAccount: (password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -110,6 +115,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAllGuestProgress();
   }
 
+  async function finishSignUp(username: string, fullName: string) {
+    const result = await api.finishSignUp(username, fullName, getAllGuestProgress());
+    clearAllGuestProgress();
+    if (result.logged_in) settle(await api.fetchProfile());
+    return result;
+  }
+
+  async function connectAccount(password: string) {
+    await api.connectAccount(password);
+    settle(await api.fetchProfile());
+  }
+
   async function logout() {
     await api.logout();
     settle(null);
@@ -117,7 +134,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, restoring: loading && signedInBefore, unreachable, login, register, logout }}
+      value={{
+        user,
+        loading,
+        restoring: loading && signedInBefore,
+        unreachable,
+        login,
+        register,
+        finishSignUp,
+        connectAccount,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -93,6 +93,7 @@ def create_app(config_overrides: dict | None = None):
     CORS(app, supports_credentials=True, origins=app.config["CORS_ORIGINS"])
 
     from .auth.routes import auth_bp
+    from .auth import social  # noqa: F401 -- adds its routes to auth_bp
     from .patterns.routes import patterns_bp
     from .stitch_fiddle.routes import stitch_fiddle_bp
     from .newsletter.routes import newsletter_bp

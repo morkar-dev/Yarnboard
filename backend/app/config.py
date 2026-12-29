@@ -49,6 +49,12 @@ class BaseConfig:
     # rate limiting -- see client_ip() in extensions.py. Empty = never trust it.
     PROXY_SHARED_SECRET = os.environ.get("PROXY_SHARED_SECRET", "")
 
+    # The site's own address: links in emails, and where signing in with
+    # Google, Apple or Microsoft returns to.
+    PUBLIC_APP_URL = os.environ.get("PUBLIC_APP_URL", "http://localhost:5173").rstrip("/")
+    # Only for local development, where the API isn't at that address.
+    SIGN_IN_CALLBACK_BASE_URL = os.environ.get("SIGN_IN_CALLBACK_BASE_URL", "").rstrip("/")
+
     # Neon (or any Postgres) connection string, e.g.
     # postgresql://user:password@host/dbname
     # Falls back to a local SQLite file so the app runs with zero setup.
