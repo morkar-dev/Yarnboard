@@ -1,0 +1,31 @@
+# TEMPORARY, not for merging: compares Cloudflare Workers AI translations with
+# the ones Yarnboard's public patterns already have. Changes nothing in the app.
+name: Cloudflare AI test
+
+on:
+  push:
+    paths: ["scripts/ai-test/**", ".github/workflows/cloudflare-ai-test.yml"]
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: cloudflare-ai-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r backend/requirements.txt numpy pillow
+      - run: sudo apt-get install -y -q fonts-noto-core >/dev/null
+      - run: python scripts/ai-test/run.py
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
