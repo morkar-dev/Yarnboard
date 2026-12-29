@@ -9,7 +9,8 @@
     { "url": "https://www.yarnboard.net/", "title": "Home" },
     { "url": "https://www.yarnboard.net/patterns", "title": "Patterns" },
     { "url": "https://www.yarnboard.net/submit", "title": "Add a pattern" },
-    { "url": "https://www.yarnboard.net/terms", "title": "Terms of use" }
+    { "url": "https://www.yarnboard.net/terms", "title": "Terms of use" },
+    { "url": "https://www.yarnboard.net/privacy", "title": "Privacy policy" }
   ],
   "public_api": false,
   "llms_txt": "https://www.yarnboard.net/llms.txt",

@@ -36,7 +36,7 @@ from app.extensions import db as _db
 def _no_real_ai_providers(monkeypatch):
     """No test reaches a real AI provider, even when the developer's shell
     or .env has keys: tests that need one set its key themselves."""
-    for name in ("GROQ_API_KEY", "AI_PROVIDERS", "GROQ_MODEL", "GROQ_VISION_MODEL", "GROQ_MAX_IMAGES"):
+    for name in ("GROQ_API_KEY", "AI_PROVIDERS", "GROQ_MODEL", "GROQ_VISION_MODEL", "GROQ_MAX_IMAGES", "GEMINI_ALL_COUNTRIES"):
         monkeypatch.delenv(name, raising=False)
 
 

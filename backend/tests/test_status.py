@@ -409,6 +409,7 @@ def test_email_failures_are_counted_without_the_address(app, monkeypatch):
 def test_ai_failures_and_handovers_are_counted(app, monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "groq-key-value")
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-key-value")
+    monkeypatch.setenv("GEMINI_ALL_COUNTRIES", "true")
     monkeypatch.setattr(translation.time, "sleep", lambda _s: None)
 
     def fail(url, **kwargs):

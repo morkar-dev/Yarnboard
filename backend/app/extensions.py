@@ -10,6 +10,7 @@ app/__init__.py itself, which would otherwise create a circular import
 """
 
 import hmac
+import re
 
 from flask import current_app, request
 from flask_sqlalchemy import SQLAlchemy
@@ -61,6 +62,20 @@ def client_ip() -> str:
             return last
 
     return request.remote_addr or "127.0.0.1"
+
+
+def visitor_country() -> str | None:
+    """
+    The visitor's country (two-letter ISO code) as Cloudflare sees it, or
+    None when it isn't known. Like client_ip(), trusted only alongside the
+    right PROXY_SHARED_SECRET: anyone can call Render directly and claim a
+    country. "XX" (unknown) and "T1" (the Tor network) are Cloudflare's
+    codes for not knowing.
+    """
+    country = request.headers.get("X-Yarnboard-Client-Country", "").strip().upper()
+    if not re.fullmatch(r"[A-Z]{2}", country) or country == "XX" or not proxy_secret_matches():
+        return None
+    return country
 
 
 # In-memory storage (the default) is fine for this app's single-service,

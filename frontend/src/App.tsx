@@ -18,6 +18,7 @@ const NotificationSettingsPage = lazy(
 );
 const PatternsPage = lazy(() => import("./pages/PatternsPage"));
 const PatternDetailPage = lazy(() => import("./pages/PatternDetailPage"));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
 const RegisterPage = lazy(() => import("./pages/RegisterPage"));
 const ReviewPatternPage = lazy(() => import("./pages/ReviewPatternPage"));
 const StitchFiddlePage = lazy(() => import("./pages/StitchFiddlePage"));
@@ -58,6 +59,7 @@ export default function App() {
             <Route path="/patterns" element={<PatternsPage />} />
             <Route path="/community" element={<ToPatterns />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/pattern/:id" element={<PatternDetailPage />} />
             <Route
               path="/pattern/:id/edit"
