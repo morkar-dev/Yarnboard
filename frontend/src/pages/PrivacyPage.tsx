@@ -47,6 +47,14 @@ function PrivacyEnglish() {
           stored only as a one-way hash, so we can't read it.
         </li>
         <li>
+          <strong>Signing in with Google, Apple or Microsoft</strong> (where the site offers it):
+          that company gives us your email address, your name and its ID for your account, and we
+          keep them. An account you open this way has no password. The name is optional: you can
+          change or remove it when you open the account. We never show it to other users. We don't
+          keep your photo or other details. Apple also lets you hide your email address and give us
+          a forwarding address instead.
+        </li>
+        <li>
           <strong>Patterns you add:</strong> text, links, photos, charts, tags and translations. We
           remove hidden details, such as location, from photos before saving them.
         </li>
@@ -74,8 +82,9 @@ function PrivacyEnglish() {
         include the name of their designer, taken from the source.
       </p>
       <p>
-        You are not legally required to give us any information. Without a username, email address
-        and password, though, we can't open an account for you.
+        You are not legally required to give us any information. Without a username and email
+        address, though, and either a password or one of the sign-ins above, we can't open an
+        account for you.
       </p>
 
       <h2 className="h4 mt-4">3. Why we use it</h2>
@@ -216,6 +225,12 @@ function PrivacyEnglish() {
         5.6. We may also pass on information when the law requires it, or to protect our rights or
         someone's safety. We never sell it.
       </p>
+      <p>
+        5.7. <strong>Signing in with Google, Apple or Microsoft.</strong> If you choose this, you
+        sign in on that company's own page. It learns that you use Yarnboard and when you signed in,
+        and receives technical information such as your IP address. Its own privacy policy applies.
+        We don't send it your patterns or your activity on the site.
+      </p>
 
       <h2 className="h4 mt-4">6. Where information is kept</h2>
       <p>
@@ -230,6 +245,12 @@ function PrivacyEnglish() {
         <li>
           <strong>Login cookie:</strong> keeps you logged in. It ends when you close the browser.
           With "Remember me" it lasts 30 days, renewed while you use the site, for up to 180 days.
+        </li>
+        <li>
+          <strong>Sign-in cookies:</strong> used only when you sign in with Google, Apple or
+          Microsoft. One lasts up to 15 minutes, while you are on that company's page. The other
+          lasts up to 30 minutes and holds your email address, name and account ID until you finish
+          signing up.
         </li>
         <li>
           <strong>Cloudflare security cookies:</strong> Cloudflare may set these to tell people from
@@ -337,6 +358,13 @@ function PrivacyHebrew() {
           (hash), ולכן איננו יכולים לקרוא אותה.
         </li>
         <li>
+          <strong>כניסה עם Google, Apple או Microsoft</strong> (כשהאתר מציע אותה): החברה מוסרת לנו
+          את כתובת הדוא"ל שלכם, את שמכם ואת המזהה של החשבון שלכם אצלה, ואנחנו שומרים אותם. לחשבון
+          שנפתח כך אין סיסמה. השם אינו חובה: אפשר לשנות או למחוק אותו בעת פתיחת החשבון. לעולם לא
+          נציג אותו למשתמשים אחרים. איננו שומרים את התמונה שלכם או פרטים אחרים. Apple גם מאפשרת
+          להסתיר את כתובת הדוא"ל ולמסור לנו במקומה כתובת להעברת הודעות.
+        </li>
+        <li>
           <strong>דוגמיות שהוספתם:</strong> טקסט, קישורים, תמונות, תרשימים, תגיות ותרגומים. לפני
           שמירת תמונה אנחנו מסירים ממנה פרטים נסתרים, כמו מיקום.
         </li>
@@ -362,8 +390,8 @@ function PrivacyHebrew() {
         המעצבים שלהן, כפי שהופיע במקור.
       </p>
       <p>
-        אין חובה חוקית למסור לנו מידע. עם זאת, בלי שם משתמש, כתובת דוא"ל וסיסמה לא נוכל לפתוח לכם
-        חשבון.
+        אין חובה חוקית למסור לנו מידע. עם זאת, בלי שם משתמש וכתובת דוא"ל, ובלי סיסמה או אחת מדרכי
+        הכניסה שלמעלה, לא נוכל לפתוח לכם חשבון.
       </p>
 
       <h2 className="h4 mt-4">3. למה אנחנו משתמשים במידע</h2>
@@ -498,6 +526,11 @@ function PrivacyHebrew() {
         5.6. אנחנו עשויים למסור מידע גם כשהחוק דורש זאת, או כדי להגן על זכויותינו או על בטיחותו של
         אדם. לעולם לא נמכור אותו.
       </p>
+      <p>
+        5.7. <strong>כניסה עם Google, Apple או Microsoft.</strong> אם בחרתם בכך, אתם נכנסים בעמוד של
+        החברה עצמה. היא יודעת שאתם משתמשים ב-Yarnboard ומתי נכנסתם, ומקבלת מידע טכני כמו כתובת ה-IP
+        שלכם. מדיניות הפרטיות שלה חלה על כך. איננו שולחים לה את הדוגמיות או את הפעילות שלכם באתר.
+      </p>
 
       <h2 className="h4 mt-4">6. היכן המידע נשמר</h2>
       <p>
@@ -511,6 +544,11 @@ function PrivacyHebrew() {
         <li>
           <strong>עוגיית התחברות:</strong> שומרת אתכם מחוברים. היא נמחקת בסגירת הדפדפן. עם "זכרו
           אותי" היא נשמרת 30 יום, ומתחדשת כל עוד משתמשים באתר, עד 180 יום.
+        </li>
+        <li>
+          <strong>עוגיות כניסה:</strong> משמשות רק כשנכנסים עם Google, Apple או Microsoft. אחת נשמרת
+          עד 15 דקות, כל עוד אתם בעמוד של החברה. השנייה נשמרת עד 30 דקות, ומכילה את כתובת הדוא"ל,
+          השם ומזהה החשבון עד שתסיימו להירשם.
         </li>
         <li>
           <strong>עוגיות אבטחה של Cloudflare:</strong> Cloudflare עשויה להציב אותן כדי להבחין בין
