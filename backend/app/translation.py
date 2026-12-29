@@ -35,6 +35,7 @@ from pathlib import Path
 
 import requests
 
+from .ai_region import gemini_allowed_for_visitor
 from .status import recorder
 
 # Hand-maintained corrections, e.g. {"dc": "עמוד כפול"} -- edit this file
@@ -192,6 +193,13 @@ class TranslationError(Exception):
     translate_pattern_to_hebrew/translate_pattern_to_english."""
 
 
+class TooLongError(TranslationError):
+    """The request is bigger than the last provider accepts: Groq's free
+    plan refuses one over its tokens-per-minute limit (413) however often
+    it's retried. Sending less is the only thing that helps, so the user
+    is told that instead of "try again"."""
+
+
 def _load_glossary() -> dict[str, str]:
     """Re-read translation_glossary.json on every call (rather than once
     at import time) so edits to it take effect on the next translate
@@ -229,7 +237,24 @@ def _providers() -> list[str]:
     return [name for name in names if name in PROVIDER_KEYS and os.environ.get(PROVIDER_KEYS[name])]
 
 
-def _call_model(prompt: str, *, images: list[bytes] | None = None, schema: dict | None = None) -> dict:
+def _providers_for(for_visitor: bool) -> list[str]:
+    """_providers(), without Gemini when the visitor's content may not go
+    there (see ai_region.py)."""
+    providers = _providers()
+    if for_visitor and "gemini" in providers and not gemini_allowed_for_visitor():
+        providers.remove("gemini")
+    return providers
+
+
+def max_photos_at_once(limit: int) -> int:
+    """How many photos the current visitor can have read at once: `limit`,
+    or fewer when only Groq may read them."""
+    return limit if _providers_for(True) != ["groq"] else min(limit, _groq_max_images())
+
+
+def _call_model(
+    prompt: str, *, images: list[bytes] | None = None, schema: dict | None = None, for_visitor: bool = True
+) -> dict:
     """
     Send `prompt` (plus `images`, JPEG bytes, for photo reading) to the
     configured AI providers in order and return the parsed JSON response
@@ -244,8 +269,17 @@ def _call_model(prompt: str, *, images: list[bytes] | None = None, schema: dict 
     AI_PROVIDERS order: a failing provider hands over to the next, and one
     that isn't last leaves the next one time for an attempt. Raises
     TranslationError when no provider is configured or the last one fails.
+
+    Gemini is skipped for visitors it isn't allowed for (ai_region.py).
+    `for_visitor=False` is only for work with no user content in it, such
+    as the weekly update.
     """
-    providers = _providers()
+    providers = _providers_for(for_visitor)
+    if not providers and _providers():
+        raise TranslationError(
+            "Gemini is the only AI provider set up, and it isn't allowed for this visitor's country "
+            "(or the country is unknown). Set GROQ_API_KEY, or see GEMINI_ALL_COUNTRIES in .env.example."
+        )
     if not providers:
         raise TranslationError(
             "No AI provider is configured -- set GROQ_API_KEY and/or GEMINI_API_KEY. See README for setup."
@@ -405,7 +439,7 @@ def _call_groq(prompt: str, *, images: list[bytes] | None, schema: dict | None, 
     def fail(reason: str, detail: str, cause: Exception | None = None):
         message = f"Groq API request failed ({model}): {detail.replace(api_key, '<redacted>')}"
         if last:
-            raise TranslationError(message) from cause
+            raise (TooLongError if reason == "413" else TranslationError)(message) from cause
         raise _ProviderFailed(message, model=model, reason=reason) from cause
 
     for attempt in range(MAX_RETRIES + 1):

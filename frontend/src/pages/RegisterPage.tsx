@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Card, Col, Form, InputGroup, Row } from "react-bootstrap";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { CheckIcon, CircleIcon, EyeIcon, EyeOffIcon } from "../components/Icons";
 import { useAuth } from "../context/AuthContext";
@@ -170,6 +170,16 @@ export default function RegisterPage() {
                 />
                 <Form.Control.Feedback type="invalid">{t("auth.register.passwordsDontMatch")}</Form.Control.Feedback>
               </Form.Group>
+              <p className="small text-muted">
+                {/* New tabs, so reading them doesn't clear the form. */}
+                <Trans
+                  i18nKey="auth.register.agree"
+                  components={{
+                    terms: <Link to="/terms" target="_blank" />,
+                    privacy: <Link to="/privacy" target="_blank" />,
+                  }}
+                />
+              </p>
               {error && <Alert variant="danger">{error}</Alert>}
               <Button type="submit" variant="primary" className="w-100" disabled={submitting}>
                 {submitting ? t("auth.register.submitting") : t("auth.register.submit")}

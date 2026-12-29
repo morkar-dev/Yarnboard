@@ -398,6 +398,13 @@ def preview_pattern_from_photos():
             "code": "too_many_photos",
             "max_photos": transcription.MAX_PHOTOS,
         }), 400
+    max_photos = translation.max_photos_at_once(transcription.MAX_PHOTOS)
+    if len(files) > max_photos:
+        return jsonify({
+            "error": f"We can read up to {max_photos} photos at a time here. Remove some and try again.",
+            "code": "too_many_photos_here",
+            "max_photos": max_photos,
+        }), 400
     url, error = _optional_source_url(request.form.get("url"))
     if error:
         return error
@@ -415,6 +422,11 @@ def preview_pattern_from_photos():
         text = transcription.transcribe_pattern_photos(images)
     except translation.TranslationError as exc:
         current_app.logger.error("Reading pattern photos failed: %s", exc)
+        if isinstance(exc, translation.TooLongError):
+            return jsonify({
+                "error": "There's too much in those photos to read at once. Try fewer photos at a time.",
+                "code": "photos_too_long",
+            }), 422
         return jsonify({
             "error": "We couldn't read those photos right now. Please try again in a moment.",
             "code": "photo_read_error",
@@ -1245,6 +1257,13 @@ def unshare_pattern(pattern_id, share_user_id):
     return jsonify({"message": "Access removed."}), 200
 
 
+def _too_long_to_translate():
+    return jsonify({
+        "error": "This is too long to translate in one go. Try splitting the pattern into two shorter ones.",
+        "code": "translation_too_long",
+    }), 422
+
+
 @patterns_bp.route("/<int:pattern_id>/translate", methods=["POST"])
 def translate_pattern(pattern_id):
     """
@@ -1306,6 +1325,8 @@ def translate_pattern(pattern_id):
         # Details go to the server log, not the client: the message can
         # carry upstream (Groq or Gemini) error text.
         current_app.logger.error("Translating pattern %s failed: %s", pattern.id, exc)
+        if isinstance(exc, translation.TooLongError):
+            return _too_long_to_translate()
         return jsonify({
             "error": "We couldn't translate this pattern right now. Please try again in a moment.",
             "code": "translation_error",
@@ -1379,6 +1400,8 @@ def translate_pattern_to_english(pattern_id):
         # Details go to the server log, not the client: the message can
         # carry upstream (Groq or Gemini) error text.
         current_app.logger.error("Translating pattern %s failed: %s", pattern.id, exc)
+        if isinstance(exc, translation.TooLongError):
+            return _too_long_to_translate()
         return jsonify({
             "error": "We couldn't translate this pattern right now. Please try again in a moment.",
             "code": "translation_error",
@@ -1488,6 +1511,8 @@ def retranslate_pattern(pattern_id):
         )
     except translation.TranslationError as exc:
         current_app.logger.error("Retranslating lines of pattern %s failed: %s", pattern.id, exc)
+        if isinstance(exc, translation.TooLongError):
+            return _too_long_to_translate()
         return jsonify({
             "error": "We couldn't translate these lines right now. Please try again in a moment.",
             "code": "translation_error",

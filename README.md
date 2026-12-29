@@ -73,6 +73,14 @@ hot-reload -- see Local setup below.
     (`gemini-flash-latest`) is overloaded, rate-limited or too slow, the
     same request is retried on `gemini-flash-lite-latest`; set
     `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` to change either.
+    **Not used for everyone**: Google allows only its paid plan for users
+    in the EEA, UK and Switzerland, so requests from there, or from an
+    unknown country, only go to Groq (`backend/app/ai_region.py`). Those
+    visitors can add up to 3 photos at once, and a pattern too long for
+    Groq isn't translated. The country comes from Cloudflare through the
+    Worker and is trusted only with a matching `PROXY_SHARED_SECRET`.
+    Once Gemini is on the paid plan, set `GEMINI_ALL_COUNTRIES=true` to
+    turn the rule off, and update section 5 of the privacy policy.
 
   All attempts share one 75 s budget. Set `AI_PROVIDERS=gemini` on a
   service to switch Groq off without a deploy. A translation is reviewable/correctable on the pattern's Edit page and
@@ -506,7 +514,8 @@ above, a `dev` push would silently overwrite the live prod Worker.
    Worker's value must match its own backend's. It lets the
    backend trust the visitor IP the Worker forwards (see `client_ip()` in
    `backend/app/extensions.py`); without it, every visitor coming through
-   the Worker shares one login/register rate-limit bucket.
+   the Worker shares one login/register rate-limit bucket, and the
+   visitor's country is unknown, so Gemini is never used.
 3. In the Cloudflare dashboard, create **two** Workers projects
    connected to this repo -- one tracking `main`, one tracking `dev`.
    This repo's root `wrangler.jsonc` already defines both Worker configs
