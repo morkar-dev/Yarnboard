@@ -318,6 +318,37 @@ def test_glossary_terms_are_included_in_the_prompt_sent_to_gemini(monkeypatch, t
     assert '"dc" -> "עמוד כפול"' in captured["prompt"]
 
 
+@pytest.mark.parametrize("call", ["pattern", "lines"])
+def test_translating_to_english_names_the_stitches_from_the_glossary(monkeypatch, call):
+    """Israeli "חצי עמוד" is sc; without being told, models write hdc."""
+    prompts = []
+
+    def fake_call_model(prompt, *, images=None, schema=None):
+        prompts.append(prompt)
+        if schema:
+            return {"lines": ["Sc 6."]}
+        return {
+            "title": "T", "materials": [], "abbreviations": [],
+            "instructions": [{"heading": n, "steps": s} for n, s in INSTRUCTIONS.items()],
+        }
+
+    monkeypatch.setattr(translation, "_call_model", fake_call_model)
+    if call == "pattern":
+        translation.translate_pattern_to_english("כותרת", None, None, INSTRUCTIONS)
+    else:
+        translation.translate_lines(["6 חצאי עמודים."], "en")
+
+    assert r'''"חצי עמוד" / "חצאי עמודים" / "ח\"ע" -> "sc"''' in prompts[0]
+    assert '- "עמוד מקוצר" / "עמודים מקוצרים" -> "hdc"' in prompts[0]
+    # "שורה" is "row" as often as "rnd", so it's left to the model.
+    assert '"שורה"' not in prompts[0]
+
+
+def test_english_glossary_section_is_empty_without_stitch_names():
+    assert translation._build_english_glossary_section({}) == ""
+    assert translation._build_english_glossary_section({"rnd": "שורה"}) == ""
+
+
 def test_missing_glossary_file_produces_no_glossary_section(monkeypatch, tmp_path):
     monkeypatch.setattr(translation, "GLOSSARY_PATH", tmp_path / "does-not-exist.json")
     assert translation._load_glossary() == {}

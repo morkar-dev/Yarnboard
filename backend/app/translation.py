@@ -42,10 +42,9 @@ from .status import recorder
 # directly (English term -> exact Hebrew translation) whenever a reviewer
 # flags a term Gemini got wrong or inconsistent; picked up on the very
 # next translate call, no redeploy/restart needed. See
-# _build_glossary_section for how it's fed into the prompt. English-
-# target translation doesn't use this: standard English crochet/knitting
-# abbreviations (sc/dc/hdc/ch/...) are already unambiguous, so there's no
-# equivalent terminology-drift risk to hand-correct for that direction.
+# _build_glossary_section for how it's fed into the prompt. Translating
+# to English uses its stitch names the other way round -- see
+# _build_english_glossary_section.
 logger = logging.getLogger(__name__)
 
 GLOSSARY_PATH = Path(__file__).parent / "translation_glossary.json"
@@ -180,7 +179,7 @@ steps in each entry as given below -- only translate the text itself. \
 lines as given, one translated line for each, in the same order -- never \
 merge or split lines -- and keep each line's leading marker ("#", "##", \
 "> ", "- ", "* ", "1.") exactly as it is.
-
+{glossary_section}
 Pattern JSON:
 {pattern_json}
 """
@@ -226,6 +225,46 @@ def _build_glossary_section(glossary: dict[str, str]) -> str:
         "\nUse exactly these Hebrew translations for the following terms "
         "whenever they appear, overriding your own judgment -- these are "
         f"confirmed corrections from a native-speaker review:\n{lines}\n"
+    )
+
+
+# The glossary terms used when translating to English, each with the other
+# forms patterns write it in (plurals, common abbreviations): told only the
+# singular, models still translate the rest literally. Israeli stitch names
+# don't mean what they say: "חצי עמוד" (half a post) is sc, not hdc. Only
+# stitch names, because most other entries aren't one-to-one the other way
+# round ("שורה" is "row" at least as often as "rnd").
+_ENGLISH_GLOSSARY_TERMS = {
+    "ch": ["עיני שרשרת", 'ע"ש'],
+    "sl st": ["עיניים שטוחות", "ע' שטוחה"],
+    "sc": ["חצאי עמודים", 'ח"ע'],
+    "rev sc": [],
+    "hdc": ["עמודים מקוצרים"],
+    "dc": ["עמודים"],
+    "tr": ["עמודים כפולים"],
+    "inc": ["הרחבות"],
+    "dec": ["צמצומים"],
+    "inv dec": [],
+    "blo": [],
+    "flo": [],
+}
+
+
+def _build_english_glossary_section(glossary: dict[str, str]) -> str:
+    """The glossary's stitch names, Hebrew to English, for the prompts that
+    translate to English. Empty when the glossary has none of them."""
+    lines = "\n".join(
+        "- " + " / ".join(json.dumps(hebrew, ensure_ascii=False) for hebrew in [glossary[term], *forms]) + f' -> "{term}"'
+        for term, forms in _ENGLISH_GLOSSARY_TERMS.items()
+        if term in glossary
+    )
+    if not lines:
+        return ""
+    return (
+        "\nUse exactly these English terms (US terminology) for the following "
+        "Hebrew ones whenever they appear, overriding your own judgment -- "
+        "Israeli stitch names differ from their literal English meaning "
+        f"(sc, not hdc, is \"חצי עמוד\"):\n{lines}\n"
     )
 
 
@@ -666,8 +705,8 @@ def translate_pattern_to_english(
     Returns (title_en, materials_en, abbreviations_en, instructions_en),
     with the same part-name-key-preservation contract as the Hebrew
     direction -- see Pattern.instructions_en's docstring in models.py.
-    Doesn't use translation_glossary.json (see that file's docstring for
-    why the English direction doesn't need one).
+    Uses translation_glossary.json's stitch names the other way round --
+    see _build_english_glossary_section.
     """
     parts = list(instructions.items())
     pattern_for_model = {
@@ -677,6 +716,7 @@ def translate_pattern_to_english(
         "instructions": [{"heading": name, "steps": steps} for name, steps in parts],
     }
     prompt = _PROMPT_TEMPLATE_TO_ENGLISH.format(
+        glossary_section=_build_english_glossary_section(_load_glossary()),
         pattern_json=json.dumps(pattern_for_model, ensure_ascii=False, indent=2),
     )
 
@@ -733,7 +773,7 @@ def translate_lines(lines: list[str], target: str) -> list[str]:
     else:
         direction = "from Hebrew to English"
         terminology = "Use standard English stitch abbreviations (e.g. sc, dc, hdc, ch, sl st)."
-        glossary_section = ""
+        glossary_section = _build_english_glossary_section(_load_glossary())
     prompt = _PROMPT_TEMPLATE_LINES.format(
         direction=direction,
         terminology=terminology,
